@@ -128,8 +128,8 @@
             </h5>
             <div class="article-meta mb-2">
                 <span><i class="far fa-clock"></i> {{ date('Y-m-d H:i', strtotime($article->created_at)) }}</span>
-                <span class="ms-3"><i class="far fa-eye"></i> {{ $article->views }} 阅读</span>
-                <span class="ms-3"><i class="far fa-folder"></i>
+                <span class="ml-3"><i class="far fa-eye"></i> {{ $article->views }} 阅读</span>
+                <span class="ml-3"><i class="far fa-folder"></i>
                     @if($article->category)
                         <a href="{{ $article->category->link() }}" class="text-decoration-none">{{ $article->category->name }}</a>
                     @else
