@@ -1,0 +1,66 @@
+{
+    "name": "toolcms/toolcms-project",
+    "type": "project",
+    "description": "TOOLCMS 内容管理系统初始工程骨架（基于 webman）",
+    "keywords": [
+        "cms",
+        "webman",
+        "workerman",
+        "high-performance"
+    ],
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Jason",
+            "email": "Jason@toolcms.com",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": ">=8.1",
+        "ext-json": "*",
+        "ext-pdo": "*",
+        "ext-mbstring": "*",
+        "ext-gd": "*",
+        "workerman/webman-framework": "^2.1",
+        "webman/database": "^2.1",
+        "webman/think-orm": "^2.1",
+        "illuminate/database": "^13.43",
+        "webman/captcha": "^1.0",
+        "monolog/monolog": "^2.0",
+        "vlucas/phpdotenv": "^5.6"
+    },
+    "suggest": {
+        "ext-event": "For better performance."
+    },
+    "autoload": {
+        "psr-4": {
+            "": "./",
+            "app\\": "./app",
+            "App\\": "./app",
+            "plugin\\": "./plugin/"
+        },
+        "files": [
+            "app/functions.php"
+        ]
+    },
+    "scripts": {
+        "post-package-install": [
+            "support\\Plugin::install"
+        ],
+        "post-package-update": [
+            "support\\Plugin::install"
+        ],
+        "pre-package-uninstall": [
+            "support\\Plugin::uninstall"
+        ],
+        "post-create-project-cmd": [
+            "support\\Setup::run"
+        ],
+        "setup-webman": [
+            "support\\Setup::run"
+        ]
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

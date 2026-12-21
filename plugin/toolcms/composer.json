@@ -1,0 +1,7 @@
+{
+    "name": "jason/toolcms",
+    "description": "TOOLCMS 内容管理系统插件：模板引擎与分页均内置，无第三方依赖，不需要独立 vendor 目录",
+    "require": {
+        "php": ">=8.1"
+    }
+}

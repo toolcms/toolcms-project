@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>编辑{{ $modelName ?? '文章' }}分类</title>
+    <meta name="renderer" content="webkit">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <link rel="stylesheet" href="/app/toolcms/component/pear/css/pear.css" />
+</head>
+<body>
+    <form class="layui-form" action="">
+        <div class="mainBox">
+            <div class="main-container">
+                <div class="layui-form-item">
+                    <label class="layui-form-label">分类 ID</label>
+                    <div class="layui-input-block">
+                        <input type="text" value="{{ $category->id }}" readonly class="layui-input layui-disabled">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">分类名称</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="name" value="{{$category->name}}" lay-verify="required" placeholder="请输入分类名称" autocomplete="off" class="layui-input">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">上级分类</label>
+                    <div class="layui-input-block">
+                        <select name="parent_id">
+                            <option value="0">顶级分类</option>
+                            @foreach($categoryOptions as $option)
+                            <option value="{{$option['id']}}" @if($category->parent_id == $option['id']) selected @endif>{{$option['name']}}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">别名</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="slug" value="{{$category->slug}}" placeholder="请输入分类别名，用于URL" autocomplete="off" class="layui-input">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">栏目模板</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="theme" value="{{ $category->theme ?? '' }}" placeholder="留空使用主题默认 list 模板" autocomplete="off" class="layui-input">
+                        <div class="layui-form-mid layui-word-aux" style="font-weight:400;">可填当前主题内的模板名（不含 .php），例如 list-special；也可直接填已安装主题目录名</div>
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">绑定域名 / URL</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="domain" value="{{ $category->domain ?? '' }}" placeholder="留空跟随站点，例如 example.com 或 https://example.com" autocomplete="off" class="layui-input">
+                        <div class="layui-form-mid layui-word-aux" style="font-weight:400;">填域名后，该栏目及其下文章会生成该域名下的绝对链接；原路径仍可访问</div>
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">缩略图</label>
+                    <div class="layui-input-block">
+                        <img id="thumb-preview" src="{{ $category->thumb ?? '' }}" style="height:100px; max-width:200px; object-fit:cover; border:1px solid #e6e6e6; border-radius:4px; margin-bottom:8px;"/>
+                        <input type="text" style="display:none" name="thumb" id="thumb" value="{{ $category->thumb ?? '' }}" />
+                        <button type="button" class="pear-btn pear-btn-primary pear-btn-sm" id="thumb-upload">
+                            <i class="layui-icon layui-icon-upload"></i>上传图片
+                        </button>
+                        {!! \plugin\toolcms\app\service\Hook::filter('toolcms.admin.upload.extra', '', null, 'image', 'thumb', 'thumb', false) !!}
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">描述</label>
+                    <div class="layui-input-block">
+                        <textarea name="description" placeholder="请输入分类描述" class="layui-textarea">{{$category->description}}</textarea>
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">SEO标题</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="seo_title" value="{{$category->seo_title}}" placeholder="请输入SEO标题" autocomplete="off" class="layui-input">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">SEO关键词</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="seo_keywords" value="{{$category->seo_keywords}}" placeholder="请输入SEO关键词，用英文逗号分隔" autocomplete="off" class="layui-input">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">SEO描述</label>
+                    <div class="layui-input-block">
+                        <textarea name="seo_description" placeholder="请输入SEO描述" class="layui-textarea">{{$category->seo_description}}</textarea>
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">排序值</label>
+                    <div class="layui-input-block">
+                        <input type="number" name="sort" value="{{$category->sort}}" placeholder="数值越大越靠前" autocomplete="off" class="layui-input">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">状态</label>
+                    <div class="layui-input-block">
+                        <input type="checkbox" name="status" value="1" lay-skin="switch" lay-text="显示|隐藏" @if($category->status) checked @endif>
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">创建时间</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="created_at" value="{{ $category->created_at }}" placeholder="YYYY-MM-DD HH:MM:SS" autocomplete="off" class="layui-input">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">更新时间</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="updated_at" value="{{ $category->updated_at }}" placeholder="YYYY-MM-DD HH:MM:SS" autocomplete="off" class="layui-input">
+                    </div>
+                </div>
+            </div>
+            {!! $fieldHtml !!}
+        </div>
+        <div class="bottom">
+            <div class="button-container">
+                <button type="submit" class="pear-btn pear-btn-primary pear-btn-sm" lay-submit="" lay-filter="category-update">
+                    <i class="layui-icon layui-icon-ok"></i>
+                    提交
+                </button>
+                <button type="reset" class="pear-btn pear-btn-sm">
+                    <i class="layui-icon layui-icon-refresh"></i>
+                    重置
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <script src="/app/toolcms/component/layui/layui.js"></script>
+    <script src="/app/toolcms/component/pear/pear.js"></script>
+    <script>
+        layui.use(['form', 'element', 'jquery', 'layer', 'upload'], function() {
+            let form = layui.form;
+            let $ = layui.jquery;
+            let layer = layui.layer;
+            let upload = layui.upload;
+            const CATEGORY_DEPTHS = @json(array_column($categoryOptions, 'depth', 'id'));
+
+            form.render('select');
+            $('select[name="parent_id"]').next('.layui-form-select').find('dd[lay-value]').each(function() {
+                var depth = Number(CATEGORY_DEPTHS[String($(this).attr('lay-value') || '')]);
+                if (depth > 0) {
+                    $(this).css('padding-left', (10 + depth * 18) + 'px')
+                        .html('<span style="color:#c0c4cc;margin-right:4px;">├</span>' + $(this).html());
+                }
+            });
+
+            // 缩略图上传
+            upload.render({
+                elem: '#thumb-upload',
+                url: '/app/toolcms/admin/upload/image',
+                acceptMime: 'image/gif,image/jpeg,image/jpg,image/png,image/webp',
+                field: 'editormd-image-file',
+                done: function(res) {
+                    if (res.success === 1) {
+                        this.item.prev().val(res.url).prev().attr('src', res.url);
+                    } else {
+                        layer.msg(res.message || '上传失败', {icon: 2});
+                    }
+                }
+            });
+
+            // 监听提交
+            form.on('submit(category-update)', function(data) {
+                if (window.ToolcmsFields) { window.ToolcmsFields.sync(); }
+                (function (formEl) {
+                var arrayKeys = {};
+                    [].forEach.call(formEl.querySelectorAll('input[name],select[name],textarea[name]'), function (el) {
+                        if (!el.name || el.name.indexOf('f_') !== 0) { return; }
+                        if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) { return; }
+                        var key = el.name.slice(-2) === '[]' ? el.name.slice(0, -2) : el.name;
+                        if (el.name.slice(-2) === '[]') {
+                            if (!arrayKeys[key]) { arrayKeys[key] = true; data.field[key] = []; }
+                            data.field[key].push(el.value);
+                        } else {
+                            data.field[key] = el.value;
+                        }
+                    });
+                })(data.form || data.elem.form);
+                data.field.status = data.field.status ? 1 : 0;
+                
+                $.ajax({
+                    url: @json(rtrim($adminBase ?? '/app/toolcms/admin/category', '/') . '/update/') + '{{ $category->id }}',
+                    data: data.field,
+                    dataType: 'json',
+                    type: 'post',
+                    success: function(result) {
+                        if (result.code === 0) {
+                            layer.msg(result.msg, {icon: 1, time: 1000}, function() {
+                                parent.layer.close(parent.layer.getFrameIndex(window.name));
+                                parent.refresh();
+                            });
+                        } else {
+                            layer.msg(result.msg, {icon: 2, time: 1000});
+                        }
+                    }
+                });
+                return false;
+            });
+        });
+    </script>
+    {!! $fieldScript !!}
+</body>
+</html> 

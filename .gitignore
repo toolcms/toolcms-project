@@ -1,0 +1,30 @@
+# 依赖目录：由 composer install 根据 composer.json / composer.lock 还原，不入库
+/vendor
+
+# 运行时缓存与日志（自动生成；保留空目录占位）
+/runtime/*
+!/runtime/.gitkeep
+/public/static-cache
+*.log
+
+# 本地环境变量（含数据库口令，不入库）
+.env
+
+# 用户上传附件目录（目录保留，内容不入库）
+/plugin/toolcms/public/upload/*
+!/plugin/toolcms/public/upload/.gitkeep
+/public/uploads/*
+
+# 后台视图编译缓存
+/plugin/toolcms/app/admin/view/cache/*
+
+# IDE / 编辑器 / 前端依赖
+.idea
+.vscode
+.cursor
+.github
+node_modules
+
+# 测试临时产物
+/tests/tmp
+/tests/.phpunit.result.cache
