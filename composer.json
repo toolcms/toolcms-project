@@ -26,6 +26,7 @@
         "webman/database": "^2.1",
         "webman/think-orm": "^2.1",
         "illuminate/database": "^13.43",
+        "illuminate/pagination": "^13.0",
         "webman/captcha": "^1.0",
         "monolog/monolog": "^2.0",
         "vlucas/phpdotenv": "^5.6"
