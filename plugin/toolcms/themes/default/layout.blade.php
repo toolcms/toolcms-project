@@ -26,6 +26,19 @@
             box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
 
+        @media (min-width: 992px) {
+            #navbarNavDropdown {
+                flex-wrap: nowrap;
+            }
+            #navbarNavDropdown .navbar-nav {
+                margin-right: auto;
+            }
+            #navbarNavDropdown form,
+            #navbarNavDropdown > .d-flex {
+                flex-shrink: 0;
+            }
+        }
+
         .card {
             border: none;
             box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
@@ -210,12 +223,12 @@
     <!-- 导航栏 -->
     <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="{{ toolcms_home_url() }}">CMS系统</a>
+            <a class="navbar-brand font-weight-bold" href="{{ toolcms_home_url() }}">CMS系统</a>
             <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNavDropdown" aria-controls="navbarNavDropdown" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNavDropdown">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <ul class="navbar-nav mr-auto mb-2 mb-lg-0">
                     <li class="nav-item">
                         <a class="nav-link {{ rtrim(request()->uri(), '/') === rtrim(toolcms_home_url(), '/') ? 'active' : '' }}" href="{{ toolcms_home_url() }}">首页</a>
                     </li>
@@ -249,14 +262,14 @@
                         </button>
                     </div>
                 </form>
-                <div class="d-flex align-items-center ms-3">
+                <div class="d-flex align-items-center ml-3">
                     @php($navUser = user_session_refresh())
                     @if($navUser)
                     <div class="nav-item dropdown">
                         <a class="dropdown-toggle text-secondary" href="#" role="button" data-toggle="dropdown">
-                            <img src="{{ $navUser['avatar'] . (str_contains($navUser['avatar'], '?') ? '&' : '?') }}v={{ (int)($navUser['avatar_version'] ?? 0) }}" class="rounded me-2" height="40px" width="40px" />{{ $navUser['nickname'] }}
+                            <img src="{{ $navUser['avatar'] . (str_contains($navUser['avatar'], '?') ? '&' : '?') }}v={{ (int)($navUser['avatar_version'] ?? 0) }}" class="rounded mr-2" height="40px" width="40px" />{{ $navUser['nickname'] }}
                         </a>
-                        <ul class="dropdown-menu dropdown-menu-end">
+                        <ul class="dropdown-menu dropdown-menu-right">
                             <li><a class="dropdown-item" href="/app/toolcms/member">用户中心</a></li>
                             <li>
                                 <hr class="dropdown-divider">
@@ -265,7 +278,7 @@
                         </ul>
                     </div>
                     @else
-                    <a href="/app/toolcms/member/login" class="btn btn-primary me-2">登录</a>
+                    <a href="/app/toolcms/member/login" class="btn btn-primary mr-2">登录</a>
                     @if(($setting['register_enable'] ?? true))
                     <a href="/app/toolcms/member/register" class="btn btn-outline-primary">注册</a>
                     @endif
@@ -296,10 +309,10 @@
                         <ul class="list-unstyled">
                             @foreach($categories as $sidebarCategory)
                             <li class="sidebar-item">
-                                <a href="{{ $sidebarCategory->link() }}" class="text-decoration-none text-dark {{ (isset($category) && $category->id == $sidebarCategory->id) || (isset($article) && $article->category_id == $sidebarCategory->id) ? 'fw-bold text-primary' : '' }}">
+                                <a href="{{ $sidebarCategory->link() }}" class="text-decoration-none text-dark {{ (isset($category) && $category->id == $sidebarCategory->id) || (isset($article) && $article->category_id == $sidebarCategory->id) ? 'font-weight-bold text-primary' : '' }}">
                                     <i class="fa fa-folder-open"></i>
                                     {{$sidebarCategory->name}}
-                                    <span class="badge bg-light text-dark ms-2"><i class="fa fa-file-alt me-1"></i>{{$sidebarCategory->articles_count ?? 0}}</span>
+                                    <span class="badge bg-light text-dark ml-2"><i class="fa fa-file-alt mr-1"></i>{{$sidebarCategory->articles_count ?? 0}}</span>
                                 </a>
                             </li>
                             @endforeach
