@@ -2239,7 +2239,7 @@ class SmartyTemplate
     }
 
     /**
-     * 插件静态资源 URL，如 {asset('css/smarty-default.css')}
+     * 插件静态资源 URL，如 {asset('css/site.css')}
      */
     public static function asset(string $path): string
     {
