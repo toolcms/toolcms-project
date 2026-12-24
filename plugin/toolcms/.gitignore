@@ -8,4 +8,5 @@
 .env
 /tests/tmp
 /tests/.phpunit.result.cache
-**/public/upload
+**/public/upload/*
+!**/public/upload/.gitkeep
