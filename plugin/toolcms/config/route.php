@@ -379,7 +379,13 @@ Route::group('/app/toolcms/admin', function () {
     Route::group('/dashboard', function () {
         Route::get('/index', [DashboardController::class, 'index']);
     });
-});
+})->middleware(new \plugin\toolcms\app\middleware\CsrfGuard('/app/toolcms/admin', [
+    // 登录/安装/验证码/登出由各自控制器校验独立 token 或为 GET，整体跳过以免出现重复 _token
+    '/app/toolcms/admin/login',
+    '/app/toolcms/admin/logout',
+    '/app/toolcms/admin/captcha',
+    '/app/toolcms/admin/install',
+], \plugin\toolcms\app\admin\service\AdminAuth::SESSION_KEY));
 
 // TOOLCMS 插件自带的前台路由（插件目录里的 routes.php）
 // 必须放在栏目/文章动态路由之前，否则 /sitemap.xml 这类静态地址会被 /{catSlug} 抢先匹配。
@@ -464,47 +470,73 @@ if ($toolcmsStandalone && $toolcmsInstalled) {
 // 后注册的 /nav/、/weather/ 等静态路由就会命中
 // “Static route ... is shadowed by previously defined variable route” 而让 Webman 启动直接崩溃。
 Route::fallback(function (\support\Request $request) {
-    $rootApp = '';
-    try {
-        $rootApp = \plugin\toolcms\app\admin\service\LocalApps::rootApp();
-    } catch (\Throwable $e) {
+    // 防采集兜底：fallback 闭包由框架直接调用、不经过 '@' 全局中间件，
+    // 这里用通用 visitguard 的 Guard::handle 把整个分发过程包一层，
+    // 一次覆盖根模式本地应用（tool_*）与站群分站；插件未安装/未启用时内部直接放行。
+    $run = function (\support\Request $request) {
         $rootApp = '';
-    }
-
-    // 本地主应用接管根目录：交给它的前台分发器解析剩余路径。
-    if ($rootApp !== '') {
-        $class = 'plugin\\' . $rootApp . '\\app\\controller\\FrontController';
-        if (class_exists($class)) {
-            $controller = new $class();
-            // 只调用公开实例方法：部分应用把 run()/dispatch() 写成 protected，
-            // 用 method_exists 判断后直接调用会抛「Call to protected method」致命错误。
-            foreach (['dispatch', 'fallback', 'run'] as $method) {
-                if (!method_exists($controller, $method)) {
-                    continue;
-                }
-                $reflection = new \ReflectionMethod($controller, $method);
-                if (!$reflection->isPublic() || $reflection->isStatic()) {
-                    continue;
-                }
-                // 分发器带第二个「相对路径」参数时（如时间应用的 dispatch($request, $path)），
-                // 兜底路由要把当前路径传进去，否则它永远渲染首页，任何路径都返回 200。
-                $args = [$request];
-                if ($reflection->getNumberOfParameters() >= 2 && $reflection->getNumberOfRequiredParameters() <= 1) {
-                    $args[] = '/' . ltrim((string) $request->path(), '/');
-                }
-                return $controller->$method(...$args);
-            }
+        try {
+            $rootApp = \plugin\toolcms\app\admin\service\LocalApps::rootApp();
+        } catch (\Throwable $e) {
+            $rootApp = '';
         }
+
+        // 本地主应用接管根目录：交给它的前台分发器解析剩余路径。
+        if ($rootApp !== '') {
+            $class = 'plugin\\' . $rootApp . '\\app\\controller\\FrontController';
+            if (class_exists($class)) {
+                $controller = new $class();
+                // 只调用公开实例方法：部分应用把 run()/dispatch() 写成 protected，
+                // 用 method_exists 判断后直接调用会抛「Call to protected method」致命错误。
+                foreach (['dispatch', 'fallback', 'run'] as $method) {
+                    if (!method_exists($controller, $method)) {
+                        continue;
+                    }
+                    $reflection = new \ReflectionMethod($controller, $method);
+                    if (!$reflection->isPublic() || $reflection->isStatic()) {
+                        continue;
+                    }
+                    // 分发器带第二个「相对路径」参数时（如时间应用的 dispatch($request, $path)），
+                    // 兜底路由要把当前路径传进去，否则它永远渲染首页，任何路径都返回 200。
+                    $args = [$request];
+                    if ($reflection->getNumberOfParameters() >= 2 && $reflection->getNumberOfRequiredParameters() <= 1) {
+                        $args[] = '/' . ltrim((string) $request->path(), '/');
+                    }
+                    return $controller->$method(...$args);
+                }
+            }
+            return response('Not Found', 404);
+        }
+
+        // 目录模式分站 /prefix/aa/ 这类多段路径：交给站群插件按 path_prefix 分发，
+        // 插件未启用时由它自己返回 404。
+        $sitegroup = 'plugin\\toolcms\\plugins\\sitegroup\\App';
+        if (class_exists($sitegroup)) {
+            return $sitegroup::pathFallback($request);
+        }
+
         return response('Not Found', 404);
+    };
+
+    // 输出过滤兜底：fallback 由框架直接调用、不经过 '@' 全局中间件，FrontOutputFilter 与
+    // compress_html 等 toolcms.front.output 插件在此会缺失。这里复用同一个过滤器，让根模式
+    // 本地应用（tool_*）与站群分站和显式路由走完全一致的输出处理（HTML 一行压缩、SEO/Schema
+    // 注入、换词、客服挂件等）。放在 visitguard Guard 的 $next 内：防护拦截响应不经过输出过滤；
+    // 已自行过滤并打 toolcms.front.filtered / X-Toolcms-Rendered 标记的应用（如 tool_fcanfa、
+    // toolcms 主题）会在 shouldFilter() 内跳过，避免重复注入。
+    $filteredRun = function (\support\Request $request) use ($run) {
+        $response = $run($request);
+        if ($response instanceof \Webman\Http\Response) {
+            $response = (new \plugin\toolcms\app\middleware\FrontOutputFilter())
+                ->filter($request, $response);
+        }
+        return $response;
+    };
+
+    if (class_exists(\plugin\toolcms\plugins\visitguard\src\Guard::class)) {
+        return \plugin\toolcms\plugins\visitguard\src\Guard::handle($request, $filteredRun);
     }
 
-    // 目录模式分站 /prefix/aa/ 这类多段路径：交给站群插件按 path_prefix 分发，
-    // 插件未启用时由它自己返回 404。
-    $sitegroup = 'plugin\\toolcms\\plugins\\sitegroup\\App';
-    if (class_exists($sitegroup)) {
-        return $sitegroup::pathFallback($request);
-    }
-
-    return response('Not Found', 404);
+    return $filteredRun($request);
 });
 

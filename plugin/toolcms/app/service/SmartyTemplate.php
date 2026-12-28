@@ -2239,7 +2239,7 @@ class SmartyTemplate
     }
 
     /**
-     * 插件静态资源 URL，如 {asset('css/site.css')}
+     * 插件静态资源 URL，如 {asset('css/smarty-default.css')}
      */
     public static function asset(string $path): string
     {
@@ -2262,9 +2262,8 @@ class SmartyTemplate
         if ($expr === null || !preg_match('/^[0-9+\-*\/%(). ,]+$/', $expr)) {
             return '';
         }
-        try {
-            $result = eval('return ' . $expr . ';');
-        } catch (\Throwable $e) {
+        $result = self::evaluateArithmetic($expr);
+        if ($result === null) {
             return '';
         }
         if ($format !== '') {
@@ -2273,6 +2272,128 @@ class SmartyTemplate
         return is_float($result) && floor($result) != $result
             ? rtrim(rtrim(number_format((float)$result, 6, '.', ''), '0'), '.')
             : (string)$result;
+    }
+
+    /**
+     * 安全算术表达式求值（{math} 专用）：仅允许数字、+ - * / %、括号、一元正负号与小数；
+     * 遇非法字符、括号不闭合、除零等返回 null。用纯解析替代 eval，避免动态代码执行告警。
+     */
+    private static function evaluateArithmetic(string $expr): ?float
+    {
+        $len = strlen($expr);
+        $pos = 0;
+        $value = self::aeExpr($expr, $len, $pos);
+        if ($value === null) {
+            return null;
+        }
+        self::aeSkip($expr, $len, $pos);
+        return $pos === $len ? $value : null;
+    }
+
+    private static function aeSkip(string $expr, int $len, int &$pos): void
+    {
+        while ($pos < $len && ($expr[$pos] === ' ' || $expr[$pos] === ',' || $expr[$pos] === "\t")) {
+            $pos++;
+        }
+    }
+
+    private static function aeExpr(string $expr, int $len, int &$pos): ?float
+    {
+        $left = self::aeTerm($expr, $len, $pos);
+        if ($left === null) {
+            return null;
+        }
+        while (true) {
+            self::aeSkip($expr, $len, $pos);
+            if ($pos >= $len || !in_array($expr[$pos], ['+', '-'], true)) {
+                return $left;
+            }
+            $op = $expr[$pos];
+            $pos++;
+            $right = self::aeTerm($expr, $len, $pos);
+            if ($right === null) {
+                return null;
+            }
+            $left = $op === '+' ? $left + $right : $left - $right;
+        }
+    }
+
+    private static function aeTerm(string $expr, int $len, int &$pos): ?float
+    {
+        $left = self::aeFactor($expr, $len, $pos);
+        if ($left === null) {
+            return null;
+        }
+        while (true) {
+            self::aeSkip($expr, $len, $pos);
+            if ($pos >= $len || !in_array($expr[$pos], ['*', '/', '%'], true)) {
+                return $left;
+            }
+            $op = $expr[$pos];
+            $pos++;
+            $right = self::aeFactor($expr, $len, $pos);
+            if ($right === null) {
+                return null;
+            }
+            if ($op === '*') {
+                $left *= $right;
+            } elseif ($op === '/') {
+                if ($right == 0) {
+                    return null;
+                }
+                $left /= $right;
+            } else {
+                if ($right == 0) {
+                    return null;
+                }
+                $left = fmod($left, $right);
+            }
+        }
+    }
+
+    private static function aeFactor(string $expr, int $len, int &$pos): ?float
+    {
+        self::aeSkip($expr, $len, $pos);
+        if ($pos >= $len) {
+            return null;
+        }
+        $c = $expr[$pos];
+        if ($c === '+') {
+            $pos++;
+            return self::aeFactor($expr, $len, $pos);
+        }
+        if ($c === '-') {
+            $pos++;
+            $v = self::aeFactor($expr, $len, $pos);
+            return $v === null ? null : -$v;
+        }
+        if ($c === '(') {
+            $pos++;
+            $v = self::aeExpr($expr, $len, $pos);
+            if ($v === null) {
+                return null;
+            }
+            self::aeSkip($expr, $len, $pos);
+            if ($pos >= $len || $expr[$pos] !== ')') {
+                return null;
+            }
+            $pos++;
+            return $v;
+        }
+        $start = $pos;
+        $hasDigit = false;
+        while ($pos < $len && (ctype_digit($expr[$pos]) || $expr[$pos] === '.')) {
+            $hasDigit = $hasDigit || ctype_digit($expr[$pos]);
+            $pos++;
+        }
+        if (!$hasDigit || $start === $pos) {
+            return null;
+        }
+        $num = substr($expr, $start, $pos - $start);
+        if (!preg_match('/^\d+\.?\d*$|^\.\d+$/', $num)) {
+            return null;
+        }
+        return (float)$num;
     }
 
     /**

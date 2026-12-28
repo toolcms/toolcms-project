@@ -1,17 +1,5 @@
 /*
- Navicat Premium Data Transfer
-
- Source Server         : 159.75.104.212
- Source Server Type    : MySQL
- Source Server Version : 80036
- Source Host           : 159.75.104.212:3306
- Source Schema         : base_webman
-
- Target Server Type    : MySQL
- Target Server Version : 80036
- File Encoding         : 65001
-
- Date: 29/04/2025 16:40:00
+ TOOLCMS 核心数据表结构（全新站点安装）
 */
 
 SET NAMES utf8mb4;
@@ -217,7 +205,7 @@ CREATE TABLE `toolcms_models` (
   UNIQUE KEY `uk_key` (`key`),
   UNIQUE KEY `uk_content_table` (`content_table`),
   UNIQUE KEY `uk_category_table` (`category_table`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='内容模型注册表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='内容模型注册表';
 
 CREATE TABLE `toolcms_category_index` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -230,9 +218,8 @@ CREATE TABLE `toolcms_category_index` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_slug` (`slug`),
-  UNIQUE KEY `uk_model_category` (`model_key`,`category_id`),
-  KEY `idx_model` (`model_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='分类 slug 全局索引';
+  UNIQUE KEY `uk_model_category` (`model_key`,`category_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='分类 slug 全局索引';
 
 INSERT IGNORE INTO `toolcms_models`
 (`key`,`name`,`content_table`,`category_table`,`is_default`,`status`,`sort`,`icon`,`created_at`,`updated_at`)
@@ -261,8 +248,7 @@ CREATE TABLE `toolcms_fields` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `object_name` (`object`,`name`),
-  KEY `object` (`object`)
+  UNIQUE KEY `object_name` (`object`,`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='自定义字段定义表';
 
 CREATE TABLE `toolcms_field_values` (

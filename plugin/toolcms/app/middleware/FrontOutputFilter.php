@@ -29,7 +29,23 @@ class FrontOutputFilter
     {
         /** @var Response $response */
         $response = $handler($request);
+        if (!$response instanceof Response) {
+            return $response;
+        }
+        return $this->filter($request, $response);
+    }
 
+    /**
+     * 对一个已生成的前台 Response 执行 toolcms.front.output 过滤。
+     *
+     * 显式路由由本中间件 process() 调用；根模式 Route::fallback 由框架直接调用、不经过
+     * '@' 全局中间件，因此 plugin/toolcms/config/route.php 的 fallback 闭包复用本方法补齐
+     * 同一套输出处理（HTML 一行压缩、SEO/Schema 注入、换词、客服挂件等），保证所有
+     * tool_* 本地应用与站群分站在根模式/子目录模式下行为一致。
+     * 任何过滤异常都记录日志并原样返回响应，绝不让输出插件拖垮前台。
+     */
+    public function filter(Request $request, Response $response): Response
+    {
         try {
             if (!$this->shouldFilter($request, $response)) {
                 return $response;
@@ -38,6 +54,11 @@ class FrontOutputFilter
             if ($html === '' || stripos($html, '</head>') === false) {
                 return $response;
             }
+            // 请求内幂等：本过滤器有两个入口——'@' 中间件 process() 与根模式 fallback 的
+            // route.php $filteredRun。无论该请求是否同时经过全局中间件，同一请求只执行一次
+            // toolcms.front.output 链，避免 schema/SEO 等非幂等插件被重复注入；与 tool_fcanfa
+            // 控制器自行过滤后写入的是同一个 Context 标记（请求结束由框架清理，不跨请求残留）。
+            Context::set('toolcms.front.filtered', true);
             $context = [
                 'theme' => 'local',
                 'template' => (string) (Context::get('toolcms.front.template') ?: ''),
@@ -46,7 +67,7 @@ class FrontOutputFilter
             ];
             $filtered = Hook::filter('toolcms.front.output', $html, $context);
             if (is_string($filtered) && $filtered !== $html) {
-                $response->withBody($filtered);
+                $response = $response->withBody($filtered);
             }
         } catch (Throwable $e) {
             Log::error('toolcms front output filter failed: ' . $e->getMessage()

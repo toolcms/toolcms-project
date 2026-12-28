@@ -40,8 +40,9 @@ class InstallService
         if ($host === '' || $database === '' || $username === '') {
             throw new RuntimeException('请完整填写数据库地址、库名和账号');
         }
-        if (!preg_match('/^[A-Za-z0-9_$-]+$/', $database)) {
-            throw new RuntimeException('数据库名只能包含字母、数字、下划线、短横线');
+        if (!preg_match('/^[A-Za-z0-9_$-]{1,64}$/', $database)
+            || in_array(strtolower($database), ['mysql', 'information_schema', 'performance_schema', 'sys'], true)) {
+            throw new RuntimeException('数据库名不合法：需为 1-64 位字母、数字、下划线、短横线等，且不能使用系统库名');
         }
         $dsn = "mysql:host={$host};port={$port};charset=utf8mb4";
         $pdo = new PDO($dsn, $username, $password, [

@@ -9,6 +9,8 @@ DROP TABLE IF EXISTS `toolcms_comment_likes`;
 DROP TABLE IF EXISTS `toolcms_comments`;
 DROP TABLE IF EXISTS `toolcms_field_values`;
 DROP TABLE IF EXISTS `toolcms_fields`;
+DROP TABLE IF EXISTS `toolcms_models`;
+DROP TABLE IF EXISTS `toolcms_category_index`;
 DROP TABLE IF EXISTS `toolcms_pages`;
 DROP TABLE IF EXISTS `toolcms_roles`;
 DROP TABLE IF EXISTS `toolcms_tags`;
