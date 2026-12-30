@@ -11,9 +11,9 @@ use support\Request;
 use support\Response;
 
 /**
- * 用户管理
+ * User management.
  *
- * 列表展示用户字段值，并提供与用户管理一致的新增、编辑、删除能力。
+ * The list shows user field values and provides create/edit/delete capabilities consistent with user management.
  */
 class UserController
 {
@@ -75,7 +75,7 @@ class UserController
     }
 
     /**
-     * 新增用户页面
+     * Add-user page.
      */
     public function add(Request $request): Response
     {
@@ -103,7 +103,7 @@ class UserController
     }
 
     /**
-     * 编辑用户页面
+     * Edit-user page.
      */
     public function edit(Request $request, int $id): Response
     {
@@ -124,7 +124,7 @@ class UserController
     }
 
     /**
-     * 保存用户（新增和编辑共用）
+     * Save a user (shared by create and edit).
      */
     public function save(Request $request): Response
     {
@@ -266,7 +266,7 @@ class UserController
     }
 
     /**
-     * 删除用户（支持单个和批量）
+     * Delete users (supports single and bulk).
      */
     public function delete(Request $request): Response
     {
@@ -302,7 +302,7 @@ class UserController
     }
 
     /**
-     * 把数据库时间转换为 datetime-local 需要的格式。
+     * Convert a database time into the format required by datetime-local.
      */
     protected function timeValues(User $user): array
     {
@@ -318,8 +318,8 @@ class UserController
     }
 
     /**
-     * 超级管理员可管理全部用户；其他管理员只能管理无后台角色的用户，
-     * 或角色权限不高于自己的用户，防止通过重置密码接管更高权限账号。
+     * Super administrators can manage all users; other administrators can only manage users without an admin role,
+     * or users whose role permissions are no higher than their own, preventing account takeover of higher-privilege accounts via password reset.
      */
     protected function canManageUser(User $user): bool
     {

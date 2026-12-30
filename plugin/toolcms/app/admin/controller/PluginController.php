@@ -8,26 +8,26 @@ use support\Request;
 use support\Response;
 
 /**
- * 插件管理
+ * Plugin management.
  *
- * 插件只对 TOOLCMS 生效：plugins 目录下的插件由这里统一启停、加载钩子和生成设置入口，
- * 不写进 config/plugin，不会被当成 Webman 全局插件。
+ * Plugins apply only to TOOLCMS: plugins under the plugins directory are uniformly enabled/disabled here, their hooks loaded and settings entries generated,
+ * and are not written into config/plugin, so they are not treated as Webman global plugins.
  *
- * 插件自带的后台页面走 page()，清单里声明的页面文件在
- * plugin/toolcms/plugins/{name}/admin/view/{view}.blade.php
- * 需要自己的接口时走 api()，调用插件类的静态方法。
+ * Admin pages shipped by a plugin go through page(); page files declared in the manifest live at
+ * plugin/toolcms/plugins/{name}/admin/view/{view}.blade.php.
+ * When a plugin needs its own endpoints, use api() to call a static method of the plugin class.
  */
 class PluginController
 {
     /**
-     * 无需权限验证的方法（登录校验仍然生效）
-     * 插件页面统一按 system.plugin 权限判断
+     * Methods exempt from permission verification (login checks still apply).
+     * Plugin pages are uniformly authorized by the system.plugin permission.
      * @var string[]
      */
     protected $noNeedAuth = ['page', 'settings', 'api'];
 
     /**
-     * 插件列表
+     * Plugin list.
      * @param Request $request
      * @return Response
      */
@@ -35,13 +35,13 @@ class PluginController
     {
         $page = (int)$request->get('page', 0);
         if ($page < 1) {
-            // 从插件设置/插件页面返回时没有 page 参数，沿用进入前所在的页码
+            // When returning from plugin settings/pages there is no page parameter; reuse the page number before entering.
             $page = (int)$request->cookie('toolcms_plugin_page', 1);
         }
         $page = max(1, $page);
         $limit = (int)$request->get('limit', 0);
         if (!in_array($limit, [10, 20, 30, 50], true)) {
-            // 没带 limit 时沿用上次选择，避免从插件设置页返回后重置为 10
+            // When no limit is provided, reuse the last selection to avoid resetting to 10 after returning from the plugin settings page.
             $limit = (int)$request->cookie('toolcms_plugin_limit', 10);
         }
         $perPage = in_array($limit, [10, 20, 30, 50], true) ? $limit : 10;
@@ -51,8 +51,8 @@ class PluginController
         $page = min($page, $lastPage);
         $plugins = array_slice($all, ($page - 1) * $perPage, $perPage, true);
 
-        // 钩子汇总按全部插件统计，不能只看当前分页，否则第 1 页全是 0，
-        // 底部却列出全站已注册的钩子，看起来像数量不一致。
+        // Hook totals are counted across all plugins, not just the current page; otherwise page 1 would all be 0,
+        // But the bottom lists all hooks registered site-wide, which makes the counts look inconsistent.
         $registeredHooks = \plugin\toolcms\app\service\Hook::registered();
         $hookPlugins = [];
         foreach ($all as $name => $plugin) {
@@ -79,7 +79,7 @@ class PluginController
             'total' => $total,
             'lastPage' => $lastPage,
         ]);
-        // 页面本身也写入一次，避免只依赖前端脚本；会话 cookie 用于从设置页返回时恢复页码
+        // Write the page itself once too, so it does not rely solely on front-end scripts; the session cookie restores the page number when returning from the settings page.
         $response->cookie('toolcms_plugin_page', (string)$page, null, '/', '', false, false, 'Lax');
         $response->cookie('toolcms_plugin_limit', (string)$perPage, 2592000, '/', '', false, false, 'Lax');
 
@@ -87,7 +87,7 @@ class PluginController
     }
 
     /**
-     * 启用插件（未安装会先安装）
+     * Enable a plugin (installs it first if not installed).
      * @param Request $request
      * @return Response
      */
@@ -98,7 +98,7 @@ class PluginController
     }
 
     /**
-     * 停用插件
+     * Disable a plugin.
      * @param Request $request
      * @return Response
      */
@@ -109,7 +109,7 @@ class PluginController
     }
 
     /**
-     * 卸载插件（清数据表与设置，保留目录）
+     * Uninstall a plugin (drop tables and settings, keep the directory).
      * @param Request $request
      * @return Response
      */
@@ -120,7 +120,7 @@ class PluginController
     }
 
     /**
-     * 删除插件（目录移入 plugins/.trash）
+     * Delete a plugin (move its directory into plugins/.trash).
      * @param Request $request
      * @return Response
      */
@@ -131,7 +131,7 @@ class PluginController
     }
 
     /**
-     * 上传 zip 插件包
+     * Upload a zip plugin package.
      * @param Request $request
      * @return Response
      */
@@ -151,7 +151,7 @@ class PluginController
     }
 
     /**
-     * 插件设置页 / 保存设置
+     * Plugin settings page / save settings.
      * @param Request $request
      * @return Response
      */
@@ -184,7 +184,7 @@ class PluginController
             'values' => PluginLoader::settings($name),
             'enabled' => PluginLoader::isEnabled($name),
         ];
-        // 设置页由插件自己维护，TOOLCMS 不再提供通用设置页
+        // Settings pages are maintained by the plugin itself; TOOLCMS no longer provides a generic settings page.
         $pluginSettingsView = PluginLoader::pluginPath($name) . '/admin/view/settings.blade.php';
         if (!is_file($pluginSettingsView)) {
             return $this->deny($request, '插件未提供设置页：admin/view/settings.blade.php');
@@ -194,7 +194,7 @@ class PluginController
     }
 
     /**
-     * 插件自定义后台页面
+     * Plugin custom admin page.
      * @param Request $request
      * @return Response
      */
@@ -214,7 +214,7 @@ class PluginController
         $manifest = PluginLoader::manifest($name);
         $view = (string)$request->input('view', PluginService::firstView($manifest));
 
-        // 清单里声明了 action 时优先走插件类方法，页面逻辑交给插件自己
+        // When the manifest declares an action, prefer the plugin class method; page logic is left to the plugin itself.
         foreach ((array)($manifest['admin'] ?? []) as $item) {
             $itemView = (string)($item['view'] ?? '');
             if ($itemView === '') {
@@ -246,7 +246,7 @@ class PluginController
     }
 
     /**
-     * 插件自定义接口：调用插件类里同名的静态方法
+     * Plugin custom endpoint: call the static method with the same name in the plugin class.
      * @param Request $request
      * @return Response
      */
@@ -286,7 +286,7 @@ class PluginController
     }
 
     /**
-     * 统一的拒绝响应：页面请求给 HTML，接口给 JSON
+     * Unified rejection response: HTML for page requests, JSON for API requests.
      * @param Request $request
      * @param string $msg
      * @return Response

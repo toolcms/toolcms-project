@@ -12,12 +12,12 @@ use support\Request;
 use support\Response;
 
 /**
- * 字段管理
+ * Field management.
  */
 class FieldController
 {
     /**
-     * 字段列表页 / 列表数据
+     * Field list page / list data.
      * @param Request $request
      * @return Response
      */
@@ -49,7 +49,7 @@ class FieldController
     }
 
     /**
-     * 列表数据
+     * List data.
      * @param Request $request
      * @return Response
      */
@@ -91,8 +91,8 @@ class FieldController
             $rows[] = $field;
         }
 
-        // 原生表字段：标识来自真实数据库列，不能改名；名称/分组/排序/状态等显示信息
-        // 可以保存到 toolcms_fields 的 table_column 影子记录里。删除只是从字段列表移除。
+        // Native table fields: the identifier comes from the real database column and cannot be renamed; display information such as name/group/sort/status
+        // Can be saved into the table_column shadow record in toolcms_fields. Deletion only removes it from the field list.
         foreach (FieldService::tableColumns($object) as $column) {
             $meta = $tableMeta[(string)$column['name']] ?? null;
             if ($meta && (bool)$meta->option('hidden', false)) {
@@ -130,7 +130,7 @@ class FieldController
             $rows[] = $item;
         }
 
-        // 按字段排序值排；相同排序时自定义字段在前
+        // Sort by field sort value; on ties custom fields come first.
         usort($rows, function ($a, $b) {
             $sa = is_object($a) ? (int)$a->sort : (int)($a['sort'] ?? 0);
             $sb = is_object($b) ? (int)$b->sort : (int)($b['sort'] ?? 0);
@@ -140,7 +140,7 @@ class FieldController
             return $sa <=> $sb;
         });
 
-        // Layui 表格分页：page/limit 由表格组件提交，后端只返回当前页
+        // Layui table pagination: page/limit are submitted by the table component, and the back end returns only the current page.
         $total = count($rows);
         $page = max(1, (int)$request->input('page', 1));
         $limit = (int)$request->input('limit', 10);
@@ -154,7 +154,7 @@ class FieldController
     }
 
     /**
-     * 新增字段页
+     * Add-field page.
      * @param Request $request
      * @return Response
      */
@@ -175,7 +175,7 @@ class FieldController
     }
 
     /**
-     * 编辑字段页
+     * Edit-field page.
      * @param Request $request
      * @param int $id
      * @return Response
@@ -197,7 +197,7 @@ class FieldController
     }
 
     /**
-     * 保存（新增或更新）
+     * Save (create or update).
      * @param Request $request
      * @return Response
      */
@@ -239,7 +239,7 @@ class FieldController
             return json(['code' => 1, 'msg' => '选择的编辑器插件未启用']);
         }
 
-        // 同对象内标识唯一
+        // Identifiers are unique within the same object.
         $exists = Field::where('object', $object)->where('name', $name)->when($id > 0, function ($query) use ($id) {
             $query->where('id', '<>', $id);
         })->exists();
@@ -281,7 +281,7 @@ class FieldController
             $field->fill($data);
             $field->save();
             if ($oldObject !== $object) {
-                // 换了作用对象，旧值失效
+                // The target object changed, so old values are invalid.
                 \plugin\toolcms\app\model\FieldValue::where('field_id', $field->id)->delete();
             }
             return json(['code' => 0, 'msg' => '更新成功']);
@@ -307,7 +307,7 @@ class FieldController
     }
 
     /**
-     * 把表单里的配置项组装成 JSON
+     * Assemble the configuration items from the form into JSON.
      * @param string $type
      * @param Request $request
      * @return array
@@ -387,10 +387,10 @@ class FieldController
     }
 
     /**
-     * 编辑原生表字段的显示信息
+     * Edit display information of a native table field.
      *
-     * 字段标识来自真实数据库列，不能改名；名称、分组、类型（表单展示类型）、
-     * 排序、状态等保存在 toolcms_fields 的 table_column 影子记录中。
+     * The field identifier comes from the real database column and cannot be renamed; the name, group, type (form display type),
+     * sort order and status are stored in the table_column shadow record in toolcms_fields.
      *
      * @param Request $request
      * @return Response
@@ -440,7 +440,7 @@ class FieldController
     }
 
     /**
-     * 保存原生表字段的显示信息
+     * Save display information of a native table field.
      * @param Request $request
      * @return Response
      */
@@ -471,7 +471,7 @@ class FieldController
 
         $field = $this->findTableShadow($object, $name);
         if (!$field) {
-            // 同对象下如果已经存在同名的自定义字段，不能再创建影子记录
+            // If a custom field with the same name already exists under the same object, no shadow record can be created again.
             if (Field::where('object', $object)->where('name', $name)->exists()) {
                 return json(['code' => 1, 'msg' => '同一对象下已存在同名字段']);
             }
@@ -505,10 +505,10 @@ class FieldController
     }
 
     /**
-     * 字段列表拖动排序
+     * Drag-and-drop sorting of the field list.
      *
-     * 前端提交当前顺序的字段键列表，后端按 1000 起的连续序号写回 sort。
-     * 原生表字段还没有影子记录时，会先补一条 table_column 记录再保存排序。
+     * The front end submits the ordered list of field keys for the current order, and the back end writes sort back as consecutive numbers starting at 1000.
+     * When a native table field has no shadow record yet, a table_column record is added before saving the order.
      *
      * @param Request $request
      * @return Response
@@ -587,10 +587,10 @@ class FieldController
     }
 
     /**
-     * 从字段列表移除原生表字段
+     * Remove a native table field from the field list.
      *
-     * 只隐藏字段管理里的显示记录，不执行 ALTER TABLE / DROP COLUMN，
-     * 避免误删 title/content 等程序依赖的原生列。
+     * This only hides the display record in field management; it does not run ALTER TABLE / DROP COLUMN,
+     * avoiding accidental deletion of native columns the program depends on, such as title/content.
      *
      * @param Request $request
      * @return Response
@@ -648,7 +648,7 @@ class FieldController
     }
 
     /**
-     * 按对象和字段标识查找原生表字段
+     * Find a native table field by object and field identifier.
      * @return array|null
      */
     private function findTableColumn(string $object, string $name): ?array
@@ -662,7 +662,7 @@ class FieldController
     }
 
     /**
-     * 查找原生表字段的显示信息影子记录
+     * Find the display-information shadow record of a native table field.
      */
     private function findTableShadow(string $object, string $name): ?Field
     {
@@ -676,7 +676,7 @@ class FieldController
     }
 
     /**
-     * 批量复制字段：勾选字段后加统一后缀，放进自定的字段组
+     * Bulk-copy fields: after selecting fields, append a unified suffix and place them into a custom field group.
      * @param Request $request
      * @return Response
      */
@@ -717,7 +717,7 @@ class FieldController
             $columns[$column['name']] = $column;
         }
 
-        // 同对象下已存在的字段标识（含自定义字段、表字段影子记录和真实表字段）
+        // Field identifiers that already exist under the same object (including custom fields, shadow records of table fields, and real table fields).
         $existingNames = [];
         foreach (Field::where('object', $object)->get(['name']) as $existingField) {
             $existingNames[(string)$existingField->name] = true;
@@ -774,7 +774,7 @@ class FieldController
                 ]);
             }
 
-            // 目标标识已存在，或本次勾选的多个字段复制后标识相同，都视为同名冲突。
+            // The target identifier already exists, or the identifiers of multiple copied fields selected this time collide after copying; both are treated as name conflicts.
             if (isset($existingNames[$newName]) || isset($targetNames[$newName])) {
                 $conflictNames[$newName] = true;
             }
@@ -875,7 +875,7 @@ class FieldController
     }
 
     /**
-     * 删除字段（同时删除字段值）
+     * Delete a field (also deletes its values).
      * @param Request $request
      * @return Response
      */
@@ -897,7 +897,7 @@ class FieldController
                 try {
                     FieldService::dropModelColumn((string)$field->object, (string)$field->name);
                 } catch (\Throwable $e) {
-                    // 系统字段或列已不存在时保留字段记录，交给用户手动处理
+                    // When a system field or column no longer exists, keep the field record and let the user handle it manually.
                     continue;
                 }
             }
@@ -909,7 +909,7 @@ class FieldController
     }
 
     /**
-     * 列表内切换字段配置（必填 / 唯一 / 列表）
+     * Toggle field configuration inline in the list (required / unique / list).
      *
      * @param Request $request
      * @return Response
@@ -987,7 +987,7 @@ class FieldController
     }
 
     /**
-     * 启用/停用
+     * Enable/disable.
      * @param Request $request
      * @return Response
      */
@@ -1044,7 +1044,7 @@ class FieldController
     }
 
     /**
-     * 数据源选项（级联/树形用）
+     * Data-source options (for cascade/tree).
      * @param Request $request
      * @return Response
      */
@@ -1078,7 +1078,7 @@ class FieldController
     }
 
     /**
-     * 全局字段表单页
+     * Global-field form page.
      * @param Request $request
      * @return Response
      */
@@ -1097,7 +1097,7 @@ class FieldController
     }
 
     /**
-     * 保存全局字段
+     * Save global fields.
      * @param Request $request
      * @return Response
      */
@@ -1112,7 +1112,7 @@ class FieldController
     }
 
     /**
-     * 类型元数据（编辑页动态配置用）
+     * Type metadata (for dynamic configuration on the edit page).
      * @param Request $request
      * @return Response
      */

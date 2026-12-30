@@ -11,7 +11,7 @@ use Webman\Db;
 
 class DashboardController
 {
-    // 数据看板首页
+    // Dashboard home.
     public function index(Request $request): Response
     {
         $today = date('Y-m-d');
@@ -20,7 +20,7 @@ class DashboardController
         $total_comment = Comment::count();
         $today_article = Article::whereRaw('DATE(created_at) = ?', [$today])->count();
 
-        // 趋势数据
+        // Trend data.
         $dates = [];
         $views = [];
         $comments = [];
@@ -41,7 +41,7 @@ class DashboardController
             $item['article_title'] = $articles[$item['article_id']] ?? '';
         }
 
-        // 插件钩子：看板数据（插件可以追加统计卡片或修改展示数据）
+        // Plugin hook: dashboard data (plugins may append stat cards or modify display data).
         $data = Hook::filter('toolcms.admin.dashboard.data', [
             'total_article' => $total_article,
             'total_views' => $total_views,

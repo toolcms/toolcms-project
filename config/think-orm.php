@@ -1,6 +1,6 @@
 <?php
-// ThinkORM 数据库配置。
-// 与 database.php 一致，安装向导会在安装完成后自动覆写本文件。
+// ThinkORM database configuration.
+// Like database.php, this file is overwritten automatically by the installer after setup completes.
 return [
     'default' => 'mysql',
     'connections' => [

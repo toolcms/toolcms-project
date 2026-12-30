@@ -7,45 +7,45 @@ use Webman\Http\Response;
 use Webman\MiddlewareInterface;
 
 /**
- * 后台写操作 CSRF 防护（通用、可配置，toolcms 与 tool_hanxue 后台共用一份实现）。
+ * Admin write-operation CSRF protection (generic and configurable; one shared implementation for the toolcms and tool_hanxue admin).
  *
- * 设计要点：
- *  - Token 与当前 Session 绑定（存文件会话，按会话隔离；不写入 Redis 等共享缓存，
- *    避免多实例复用同一 token）；
- *  - 校验 POST/PUT/PATCH/DELETE 等写方法，token 依次取自表单 _token、X-XSRF-TOKEN、
- *    X-CSRF-TOKEN 请求头、query _token（兜底），使用 hash_equals 恒定时间比较；
- *  - 对后台 HTML 响应自动注入 meta + 原生 JS：提交前给所有非 GET 表单补 _token，并劫持
- *    fetch / XMLHttpRequest（覆盖 jQuery $.ajax/$.post、layui 与原生 fetch），同时对 419
- *    响应做统一的“过期刷新”兜底；
- *  - 仅对 $prefix 命中的后台路径生效；$except 中的路径（如登录/安装，各自已有独立 token）
- *    整体跳过校验与注入，避免出现重复 _token；
- *  - 配置 $authSessionKey 后，完全没有该登录态的匿名请求直接放行给认证中间件短路
- *    （返回 401/跳登录），与路由中间件注册顺序解耦，避免未登录先收到 419；
- *  - 对 JSON / 文件 / 重定向 / 无注入点的片段不做改写。
+ * Design points:
+ *  - The token is bound to the current Session (file sessions, isolated per session; not written to shared caches such as Redis,
+ *    avoiding multiple instances reusing the same token);
+ *  - Validates write methods such as POST/PUT/PATCH/DELETE; the token is taken in order from the form _token, X-XSRF-TOKEN,
+ *    the X-CSRF-TOKEN request header, and query _token (fallback), compared in constant time with hash_equals;
+ *  - Automatically injects meta + vanilla JS into admin HTML responses: before submit it adds _token to every non-GET form and hooks
+ *    fetch / XMLHttpRequest (covering jQuery $.ajax/$.post, layui and native fetch), and provides a unified "expired, refresh" fallback for 419
+ *    responses;
+ *  - Applies only to admin paths matched by $prefix; paths in $except (such as login/install, which each have their own token)
+ *    skip both validation and injection as a whole, avoiding duplicate _token fields;
+ *  - When $authSessionKey is configured, anonymous requests with no such login state are passed straight through to the auth middleware to short-circuit
+ *    (return 401 / redirect to login), decoupled from route-middleware registration order so unauthenticated users never receive 419 first;
+ *  - Does not rewrite JSON / file / redirect responses or fragments with no injection point.
  *
- * 与既有 CsrfTokenCheck 的区别：CsrfTokenCheck 负责前台会员/API 并对 /app/toolcms/admin
- * 与兄弟应用后台显式放行；本中间件只挂后台路由组内层，补齐后台业务表单的 token 校验。
+ * Difference from the existing CsrfTokenCheck: CsrfTokenCheck handles front-end members/APIs and explicitly allows /app/toolcms/admin
+ * and sibling-app admin routes; this middleware is mounted only at the inner layer of the admin route group to complete token validation for admin business forms.
  *
- * PHP 8.1+ 兼容。
+ * PHP 8.1+ compatible.
  */
 class CsrfGuard implements MiddlewareInterface
 {
-    /** 受保护的路径前缀，例如 /app/toolcms/admin */
+    /** Protected path prefix, e.g. /app/toolcms/admin */
     protected string $prefix;
 
-    /** 跳过校验与注入的路径前缀（精确目录前缀，命中自身或其下子路径） */
+    /** Path prefixes that skip validation and injection (exact directory prefix; matches itself or sub-paths) */
     protected array $except;
 
-    /** Session 中存放 token 的键名 */
+    /** Session key under which the token is stored */
     protected string $sessionKey;
 
     /**
-     * 后台登录态 session 键（可选）。配置后，若请求完全没有该登录态则视为匿名请求，
-     * 直接放行给认证中间件处理（401/跳登录），避免 CSRF 先于鉴权拦截。
+     * Admin login-state session key (optional). When configured, a request with no such login state at all is treated as anonymous and
+     * passed straight to the auth middleware (401 / login redirect), avoiding CSRF intercepting before authentication.
      */
     protected string $authSessionKey;
 
-    /** 不做 CSRF 校验的安全方法（幂等只读） */
+    /** Safe methods that skip CSRF validation (idempotent and read-only) */
     protected array $safeMethods = ['GET', 'HEAD', 'OPTIONS'];
 
     public function __construct(
@@ -64,20 +64,20 @@ class CsrfGuard implements MiddlewareInterface
     {
         $path = (string) $request->path();
 
-        // 前缀守卫：非本后台路径直接放行，绝不影响前台匿名请求。
+        // Prefix guard: non-admin paths pass through directly and never affect anonymous front-end requests.
         if (!$this->pathMatchesPrefix($path, $this->prefix)) {
             return $handler($request);
         }
 
-        // 登录 / 安装 / 验证码 / 登出等例外路径：不校验、不注入（它们自管 token 或为 GET）。
+        // Exception paths such as login/install/captcha/logout: no validation and no injection (they manage their own token or are GET).
         if ($this->isExcept($path)) {
             return $handler($request);
         }
 
         $session = $request->session();
 
-        // 匿名请求（无后台登录态）不做 CSRF 拦截，交给认证中间件返回 401/跳登录；
-        // 这样无论路由中间件注册顺序如何，未登录都不会先得到 419。
+        // Anonymous requests (without admin login state) are not CSRF-blocked; they are handed to the auth middleware for 401/login redirect;
+        // This way, regardless of route-middleware registration order, unauthenticated requests never receive 419 first.
         if ($this->authSessionKey !== '' && !$session->get($this->authSessionKey)) {
             return $handler($request);
         }
@@ -134,7 +134,7 @@ class CsrfGuard implements MiddlewareInterface
     }
 
     /**
-     * 校验失败响应：AJAX / JSON 返回 419 JSON；普通表单返回自包含中文提示页。
+     * Validation-failure response: AJAX/JSON returns a 419 JSON body; a normal form returns a self-contained Chinese-language notice page.
      */
     protected function reject(Request $request): Response
     {
@@ -170,7 +170,7 @@ class CsrfGuard implements MiddlewareInterface
     }
 
     /**
-     * 判断响应是否为可注入的 HTML 文档 / 含表单的 HTML 片段。
+     * Determine whether the response is an injectable HTML document / an HTML fragment containing forms.
      */
     protected function shouldInject(Response $response): bool
     {
@@ -212,7 +212,7 @@ class CsrfGuard implements MiddlewareInterface
     }
 
     /**
-     * 将 token meta + 劫持脚本插入 HTML。
+     * Insert the token meta + hooking script into HTML.
      */
     protected function inject(Response $response, string $token): Response
     {
@@ -238,7 +238,7 @@ class CsrfGuard implements MiddlewareInterface
     }
 
     /**
-     * 生成注入片段（meta + 原生 JS）。JS 用 nowdoc 避免引号转义，token 经 JSON 十六进制转义防止脚本上下文注入。
+     * Build the injected snippet (meta + vanilla JS). The JS uses nowdoc to avoid quote escaping, and the token is hex-escaped via JSON to prevent script-context injection.
      */
     protected function buildSnippet(string $token): string
     {
@@ -326,7 +326,7 @@ JS;
     }
 
     /**
-     * 读取响应头并归一化为字符串（Workerman 同名头可能返回数组）。
+     * Read a response header and normalize it to a string (Workerman may return an array for same-named headers).
      */
     protected function headerString(Response $response, string $name): string
     {
@@ -338,8 +338,8 @@ JS;
     }
 
     /**
-     * 移除上游可能预设的 Content-Length，避免 withBody 后 Workerman __toString 追加新长度造成重复头；
-     * 发送时会按最新 body 重新计算。
+     * Remove a Content-Length possibly preset upstream, avoiding a duplicate header when Workerman appends a new length after withBody;
+     * it is recomputed from the latest body when sending.
      */
     protected function stripPresetContentLength(Response $response): void
     {
@@ -351,7 +351,7 @@ JS;
                 $ref->setValue($response, $headers);
             }
         } catch (\Throwable $e) {
-            // 忽略：多数响应本就没有预设 Content-Length
+            // Ignore: most responses do not preset Content-Length in the first place
         }
     }
 }

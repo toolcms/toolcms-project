@@ -3,10 +3,10 @@
 namespace plugin\toolcms\app\model;
 
 /**
- * 默认文章模型。
+ * Default article model.
  *
- * 继承通用内容记录后，文章仍然使用 toolcms_articles，
- * 但分类、标签、链接等能力已经改为按模型表动态解析。
+ * After extending the generic content record, articles still use toolcms_articles,
+ * but category, tag and link capabilities are now resolved dynamically from per-model tables.
  */
 class Article extends ContentRecord
 {

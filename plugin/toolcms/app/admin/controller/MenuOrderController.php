@@ -8,7 +8,7 @@ use support\Request;
 use support\Response;
 
 /**
- * 系统设置 → 菜单管理
+ * System Settings -> Menu Management.
  */
 class MenuOrderController
 {

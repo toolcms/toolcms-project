@@ -7,9 +7,9 @@ use support\Request;
 use support\Response;
 
 /**
- * 站外免登录清理缓存。
+ * Cache purge for out-of-band (no-login) calls.
  *
- * 地址带固定令牌，只能清理可再生成缓存；不依赖后台登录态。
+ * The URL carries a fixed token and can only purge regenerable caches; it does not rely on an admin session.
  */
 class CacheController
 {

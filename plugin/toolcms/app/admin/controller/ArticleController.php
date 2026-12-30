@@ -16,12 +16,12 @@ use support\Db;
 use support\Request;
 use support\Response;
 
-// 正确路径，根据实际情况调整
+// Correct path; adjust according to the actual situation.
 
 class ArticleController
 {
     /**
-     * 当前路由对应的模型上下文。
+     * Model context corresponding to the current route.
      */
     private function context(?string $modelKey = null): array
     {
@@ -57,7 +57,7 @@ class ArticleController
     }
 
     /**
-     * 文章列表
+     * Article list.
      * @param Request $request
      * @return Response
      */
@@ -92,7 +92,7 @@ class ArticleController
     }
 
     /**
-     * 添加文章页面
+     * Add-article page.
      * @param Request $request
      * @return Response
      */
@@ -126,7 +126,7 @@ class ArticleController
     }
 
     /**
-     * 保存文章
+     * Save an article.
      * @param Request $request
      * @return Response
      */
@@ -139,25 +139,25 @@ class ArticleController
         $object = $ctx['content_object'];
         $data = $request->post();
 
-        // 必填校验统一由 FieldService::validate 按字段管理里的「必填」开关执行
+        // Required-field validation is uniformly executed by FieldService::validate according to the "required" switch in field management.
         $data['title'] = (string)($data['title'] ?? '');
         $data['content'] = (string)($data['content'] ?? '');
         $data['category_id'] = (int)($data['category_id'] ?? 0);
 
-        // 新增记录时，空字段按字段默认值 / 填充规则补全
+        // On creating a record, fill empty fields with field defaults / fill rules.
         $data = FieldService::applyDefaults($object, $data, 0);
 
         if ($msg = FieldService::validate($object, $data, false)) {
             return json(['code' => 1, 'msg' => $msg]);
         }
 
-        // 摘要统一成一行、去掉英文标点，长度按中文 200 字等值截取
+        // Collapse the summary into one line, strip English punctuation, and cut to a length equivalent to 200 Chinese characters.
         $data['summary'] = FieldService::excerpt((string)($data['summary'] ?? ''), 200);
         if ($data['summary'] === '') {
             $data['summary'] = FieldService::excerpt((string)$data['content'], 200);
         }
 
-        // 处理默认值
+        // Handle default values.
         $data['user_id'] = (int)($data['user_id'] ?? 0);
         $data['views'] = !isset($data['views']) || $data['views'] === '' ? 0 : (int)$data['views'];
         $data['likes'] = !isset($data['likes']) || $data['likes'] === '' ? 0 : (int)$data['likes'];
@@ -168,12 +168,12 @@ class ArticleController
         $data['seo_title'] = $data['seo_title'] ?? '';
         $data['seo_keywords'] = $data['seo_keywords'] ?? '';
         $data['seo_description'] = $data['seo_description'] ?? '';
-        $data['type'] = $data['type'] ?? 1; // 默认是Markdown格式
+        $data['type'] = $data['type'] ?? 1; // Defaults to Markdown format.
         $data['theme'] = ContentBinding::theme($data['theme'] ?? '');
         $data['domain'] = ContentBinding::domain($data['domain'] ?? '');
 
-        // 生成文章别名：留空则用标题，重名自动加后缀
-        // 先校验“原始别名”是否唯一；开了唯一开关时不能先加 -2 再放行。
+        // Generate the article slug: leave empty to use the title; append a suffix automatically on duplicate.
+        // First validate uniqueness of the "original slug"; when the unique switch is on, do not append -2 before passing.
         $data['slug'] = $this->slugBase((string) ($data['slug'] ?? ''), (string) $data['title']);
 
         if ($msg = FieldService::validateUnique($object, $data, 0)) {
@@ -222,13 +222,13 @@ class ArticleController
 
             $article->save();
 
-            // 处理标签关联关系（输入框空格分隔，未知标签自动创建）
+            // Handle tag relations (space-separated in the input; unknown tags are created automatically).
             $this->syncTags($article, (string) ($data['tags'] ?? ''), $ctx['key']);
 
-            // 保存字段：模型内容字段是真实列，FieldService 会更新当前内容表
+            // Save fields: model content fields are real columns; FieldService updates the current content table.
             FieldService::save($object, (int) $article->id, $data);
 
-            // 插件钩子：新增文章（可用于静态化、搜索引擎推送、审核流转）
+            // Plugin hook: article created (can be used for static generation, search-engine push, review workflow).
             Hook::listen('toolcms.admin.article.saved', $article, false);
 
             return json(['code' => 0, 'msg' => '添加成功', 'data' => $article]);
@@ -238,7 +238,7 @@ class ArticleController
     }
 
     /**
-     * 编辑文章页面
+     * Edit-article page.
      * @param Request $request
      * @param int $id
      * @return Response
@@ -263,7 +263,7 @@ class ArticleController
         $tags = Tag::where('status', 1)->orderBy('sort', 'desc')->get();
         $authors = User::orderBy('id', 'desc')->select(['id', 'username'])->get();
 
-        // 获取文章关联的标签ID
+        // Get the tag IDs associated with the article.
         $articleTags = $article->tags()->pluck('toolcms_tags.id')->toArray();
 
         return view('article/edit', [
@@ -288,7 +288,7 @@ class ArticleController
     }
 
     /**
-     * 更新文章
+     * Update an article.
      * @param Request $request
      * @param int $id
      * @return Response
@@ -311,14 +311,14 @@ class ArticleController
 
         $data = $request->post();
 
-        // 必填校验统一由 FieldService::validate 按字段管理里的「必填」开关执行
+        // Required-field validation is uniformly executed by FieldService::validate according to the "required" switch in field management.
         $native = FieldService::nativeFormStatus($object);
 
         $data['title'] = (string)($data['title'] ?? $article->title);
         $data['content'] = (string)($data['content'] ?? $article->content);
         $data['category_id'] = (int)($data['category_id'] ?? $article->category_id);
 
-        // 摘要统一成一行、去掉英文标点，长度按中文 200 字等值截取
+        // Collapse the summary into one line, strip English punctuation, and cut to a length equivalent to 200 Chinese characters.
         if (!($native['summary'] ?? 1) && !array_key_exists('summary', $data)) {
             $data['summary'] = (string)$article->summary;
         } else {
@@ -349,8 +349,8 @@ class ArticleController
             return json(['code' => 1, 'msg' => $msg]);
         }
 
-        // 生成文章别名：留空则用标题，重名自动加后缀
-        // 先校验原始别名，开了唯一开关时直接提示重名，不再自动加数字。
+        // Generate the article slug: leave empty to use the title; append a suffix automatically on duplicate.
+        // Validate the original slug first; when the unique switch is on, report duplicate directly instead of auto-appending a number.
         if (!($native['slug'] ?? 1) && !array_key_exists('slug', $data)) {
             $data['slug'] = (string)$article->slug;
         } else {
@@ -363,10 +363,10 @@ class ArticleController
 
         $data['slug'] = $this->makeSlug($ctx['key'], $data['slug'], (string) $data['title'], (int) $id);
 
-        // 发布者留空时保持原作者
+        // When the publisher is left empty, keep the original author.
         $data['user_id'] = (int)($data['user_id'] ?? 0) ?: (int)$article->user_id;
 
-        // 更新文章
+        // Update article.
         foreach ($data as $key => $value) {
             if (in_array($key, [
                 'title',
@@ -404,22 +404,22 @@ class ArticleController
 
         $article->save();
 
-        // 处理标签关联关系（输入框空格分隔，未知标签自动创建）
+        // Handle tag relations (space-separated in the input; unknown tags are created automatically).
         if (isset($data['tags'])) {
             $this->syncTags($article, (string) $data['tags'], $ctx['key']);
         }
 
-        // 保存字段：模型内容字段是真实列
+        // Save fields: model content fields are real columns.
         FieldService::save($object, (int) $id, $data);
 
-        // 插件钩子：更新文章
+        // Plugin hook: article updated.
         Hook::listen('toolcms.admin.article.saved', $article, true);
 
         return json(['code' => 0, 'msg' => '更新成功']);
     }
 
     /**
-     * 删除（支持单个和批量）
+     * Delete (supports single and bulk).
      * @param Request $request
      * @return Response
      */
@@ -440,7 +440,7 @@ class ArticleController
         $idsArr = array_values($idsArr);
         $modelKey = $ctx['key'];
 
-        // 批量 delete 不触发模型事件，标签中间表要手动清理
+        // Bulk delete does not fire model events, so the tag pivot table must be cleaned manually.
         $tagIds = Db::table('toolcms_article_tag')
             ->where('model_key', $modelKey)
             ->whereIn('article_id', $idsArr)
@@ -451,12 +451,12 @@ class ArticleController
             ->whereIn('article_id', $idsArr)
             ->delete();
 
-        // 清理这些文章的字段值
+        // Clean the field values of these articles.
         foreach ($idsArr as $delId) {
             FieldService::purge($ctx['content_object'], (int) $delId);
         }
 
-        // 标签没有剩余文章时自动删除，还有文章时同步 count 字段
+        // When a tag has no remaining articles it is deleted automatically; while articles remain, sync the count field.
         $removedTags = 0;
         foreach (array_unique(array_map('intval', $tagIds)) as $tagId) {
             $left = Db::table('toolcms_article_tag')->where('tag_id', $tagId)->count();
@@ -469,13 +469,13 @@ class ArticleController
             }
         }
 
-        // 评论、点赞、浏览历史按模型和内容 ID 一起清理，避免不同模型的同 ID 互相串数据。
+        // Comments, likes and view history are cleaned together by model and content ID, preventing data mixing between different models sharing the same ID.
         Db::table('toolcms_comments')->where('model_key', $modelKey)->whereIn('article_id', $idsArr)->delete();
         Db::table('toolcms_comment_likes')->where('model_key', $modelKey)->whereIn('article_id', $idsArr)->delete();
         Db::table('toolcms_user_likes')->where('model_key', $modelKey)->whereIn('article_id', $idsArr)->delete();
         Db::table('toolcms_user_histories')->where('model_key', $modelKey)->whereIn('article_id', $idsArr)->delete();
 
-        // 插件钩子：删除文章（可用于清理统计缓存、跳转记录）
+        // Plugin hook: article deleted (can be used to clear statistics caches or jump records).
         Hook::listen('toolcms.admin.article.deleted', $idsArr);
 
         return json([
@@ -487,7 +487,7 @@ class ArticleController
     }
 
     /**
-     * 移动文章到其他分类（支持单个和批量）
+     * Move articles to another category (supports single and bulk).
      * @param Request $request
      * @return Response
      */
@@ -523,7 +523,7 @@ class ArticleController
 
         $updated = ContentRecord::forModel($ctx['key'])->newQuery()
             ->whereIn('id', $idsArr)->update(['category_id' => $categoryId]);
-        // MySQL 对「分类未变化」的更新可能返回 0，按实际存在的内容数兜底
+        // MySQL may return 0 for an update where "category unchanged"; fall back to the actual existing content count.
         $moved = $updated > 0 ? $updated : $articles->count();
         if ($moved <= 0) {
             return json(['code' => 1, 'msg' => '移动失败，请重试']);
@@ -550,7 +550,7 @@ class ArticleController
     }
 
     /**
-     * 修改文章状态
+     * Change article status.
      * @param Request $request
      * @return Response
      */
@@ -569,7 +569,7 @@ class ArticleController
             return json(['code' => 1, 'msg' => '内容不存在']);
         }
 
-        // 只允许修改特定字段
+        // Only specific fields are allowed to be modified.
         if (!in_array($field, ['status', 'is_top', 'is_recommend'])) {
             return json(['code' => 1, 'msg' => '不允许的操作']);
         }
@@ -581,7 +581,7 @@ class ArticleController
     }
 
     /**
-     * 获取文章列表数据
+     * Get article list data.
      * @param Request $request
      * @return Response
      */
@@ -618,8 +618,8 @@ class ArticleController
         }
         $selectColumns = ['id', 'title', 'slug', 'category_id', 'user_id', 'is_top', 'is_recommend', 'status', 'views', 'created_at', 'theme', 'domain'];
         foreach (FieldService::listFields($ctx['content_object']) as $field) {
-            // tags 是文章表里的旧文本列，同时又是标签关联名；
-            // 一起 select 会让 Eloquent 把关联属性当成字符串，列表里的 tags->map() 会报错。
+            // tags is both the legacy text column in the article table and the tag-relation name;
+            // Selecting together makes Eloquent treat the relation attribute as a string, so tags->map() in the list throws.
             if ($field->isTableColumn() && (string)$field->name !== 'tags') {
                 $selectColumns[] = (string)$field->name;
             }
@@ -669,7 +669,7 @@ class ArticleController
     }
 
     /**
-     * 按空格/逗号拆分的标签文本同步关联，不存在的标签自动创建
+     * Sync tag relations from text split by spaces/commas; non-existent tags are created automatically.
      */
     private function syncTags(ContentRecord $article, string $raw, string $modelKey): void
     {
@@ -704,7 +704,7 @@ class ArticleController
             $ids[] = (int) $tag->id;
         }
 
-        // 标签中间表按模型隔离，不能只用 tags()->sync()，否则不同模型的内容 ID 会互相覆盖。
+        // The tag pivot table is isolated by model; tags()->sync() alone cannot be used, otherwise content IDs of different models overwrite each other.
         Db::table('toolcms_article_tag')
             ->where('model_key', $modelKey)
             ->where('article_id', (int) $article->id)
@@ -719,7 +719,7 @@ class ArticleController
     }
 
     /**
-     * 把输入/标题格式化成基础别名，不处理重复后缀
+     * Format input/title into a basic slug without handling duplicate suffixes.
      */
     private function slugBase(string $raw, string $title, int $ignoreId = 0): string
     {
@@ -732,14 +732,14 @@ class ArticleController
         if ($s === '') {
             $s = 'article-' . ($ignoreId ?: time());
         } elseif (ctype_digit($s)) {
-            // 纯数字别名会和文章 ID 混淆，统一加前缀
+            // A purely numeric slug would be confused with the article ID; always add a prefix.
             $s = 'article-' . $s;
         }
         return $s;
     }
 
     /**
-     * 生成唯一文章别名，留空时用标题生成，纯中文标题会保留中文
+     * Generate a unique article slug; when empty, generate from the title; purely Chinese titles keep the Chinese characters.
      */
     private function makeSlug(string $modelKey, string $raw, string $title, int $ignoreId = 0): string
     {
@@ -753,7 +753,7 @@ class ArticleController
     }
 
     /**
-     * 别名是否已被当前模型的其他内容占用
+     * Whether the slug is already taken by other content of the current model.
      */
     private function slugExists(string $modelKey, string $slug, int $ignoreId = 0): bool
     {

@@ -3,28 +3,28 @@
 namespace plugin\toolcms\app\service;
 
 /**
- * Smarty 语法模板引擎（编译型，插件内实现）
+ * Smarty-syntax template engine (compiled, implemented inside the plugin).
  *
- * 只做语法翻译：把模板文本编译成 PHP 写进 runtime/toolcms/template，再 include。
- * 语法走 Smarty 花括号标签，变量由 toolcms 控制器提供，不引入 smarty/smarty 依赖。
+ * It only translates syntax: compiles template text into PHP under runtime/toolcms/template, then includes it.
+ * Syntax uses Smarty brace tags; variables are provided by the toolcms controllers; no smarty/smarty dependency is introduced.
  *
- * 已支持：
+ * Supported:
  *   {$article.title} / {$article->title} / {$arr[$key]} / {$arr['key']}
  *   {$smarty.now} / {$smarty.get.x} / {$smarty.post.x} / {$smarty.session.x}
  *   {$smarty.const.NAME} / {$smarty.template} / {$smarty.capture.name}
  *   {$item@index} / {$item@iteration} / {$item@first} / {$item@last} / {$item@key} / {$item@total}
- *   {if 条件} {elseif} {else} {/if}
+ *   {if condition} {elseif} {else} {/if}
  *   {foreach $arr as $item} {foreachelse} {/foreach}
  *   {foreach $arr as $k => $v name="list"} {/foreach}
  *   {section name="i" loop=$arr} {sectionelse} {/section}
  *   {for $i=1 to 10 step 2} {/for} / {for start="1" end="10" name="i"} {/for}
  *   {switch $x} {case 'a'} ... {/case} {default} ... {/default} {/switch}
- *   {while 条件} {/while}
+ *   {while condition} {/while}
  *   {break} / {continue}
  *   {literal} ... {/literal}
  *   {strip} ... {/strip}
  *   {capture name="x"} ... {/capture}
- *   {assign var="x" value=表达式} / {assign "x" $value}
+ *   {assign var="x" value=expression} / {assign "x" $value}
  *   {append var="list" value=$item index="k"}
  *   {include file="nav" assign="x" foo="bar"}
  *   {function name="menu" level=0} ... {/function} / {call name="menu" level=2}
@@ -34,31 +34,31 @@ namespace plugin\toolcms\app\service;
  *   {html_checkboxes name="tags" options=$tags selected=$sel}
  *   {html_radios name="status" options=$status selected=$cur}
  *   {ldelim} / {rdelim}
- *   {* 注释 *}
- *   过滤器：escape/default/count/nl2br/truncate/upper/lower/strip_tags/date_format/
+ *   {* comment *}
+ *   Modifiers: escape/default/count/nl2br/truncate/upper/lower/strip_tags/date_format/
  *           number_format/replace/regex_replace/cat/indent/capitalize/count_words/
- *           count_characters/wordwrap/spacify/unescape/urlencode/json_encode 等
- *   自有函数：{text($content,120)}、{esc(...)}、{raw(...)}、{asset('css/x.css')}
- *   原生函数：{date('Y-m-d', $article.created_at)} 及白名单函数；{:func(...)} 简写
- *   TOOLCMS 扩展：{switch}、{php}、{:func(...)} 及 {text}/{esc}/{raw}/{asset}/{date} 等函数标签
- *   PHP 代码块：{php} ... {/php} 会原样编译成 <?php ... ?>
+ *           count_characters/wordwrap/spacify/unescape/urlencode/json_encode and more
+ *   Custom functions: {text($content,120)}, {esc(...)}, {raw(...)}, {asset('css/x.css')}
+ *   Native functions: {date('Y-m-d', $article.created_at)} and whitelisted functions; {:func(...)} shorthand
+ *   TOOLCMS extensions: {switch}, {php}, {:func(...)} and function tags such as {text}/{esc}/{raw}/{asset}/{date}
+ *   PHP code blocks: {php} ... {/php} compile verbatim into <?php ... ?>
  *
- * 模板文件放在 themes/{主题}/ 下，扩展名 .php，可直接平铺（list.php、detail.php），
- * 也可以用 index/list.php 这种目录结构；平铺时传 index/list 也会自动回退到根目录同名文件。
- * 编辑模板文件后按 mtime 自动重编译，不需要重启 webman、也不需要清缓存。
+ * Template files live under themes/{theme}/ with .php extension; they can be flat (list.php, detail.php)
+ * or use an index/list.php directory layout; when flat, passing index/list also falls back to the same-named file in the root.
+ * After editing a template file it recompiles automatically by mtime; no webman restart or cache clear is needed.
  *
- * 未实现：{block}/{extends} 模板继承、{eval}、{textformat}、{html_select_date}。
- *        需要复杂逻辑时也可以用原生 <?php ?> 或 {php}...{/php}。
+ * Not implemented: {block}/{extends} template inheritance, {eval}, {textformat}, {html_select_date}.
+ * For complex logic you can still use native <?php ?> or {php}...{/php}.
  */
 class SmartyTemplate
 {
     /**
-     * 编译器版本，改动编译规则时递增，让旧缓存自然失效
+     * Compiler version; increment when compilation rules change so old caches expire naturally.
      */
     private const VERSION = 12;
 
     /**
-     * 模板里可直接调用的原生函数（其余函数名保持原样，不会被编译）
+     * Native functions callable directly in templates (other function names are left as-is and are not compiled).
      */
     private const NATIVE_FUNCS = [
         'time', 'count', 'number_format', 'mb_substr', 'mb_strlen', 'strlen',
@@ -75,12 +75,12 @@ class SmartyTemplate
     ];
 
     /**
-     * 由本类实现的自有函数
+     * Custom functions implemented by this class.
      */
     private const OWN_FUNCS = ['text', 'esc', 'raw', 'asset'];
 
     /**
-     * 全限定类名，编译产物里用，避免模板文件没有 namespace 上下文
+     * Fully qualified class name, used in compiled output so template files do not need namespace context.
      */
     private const CLS = '\plugin\toolcms\app\service\SmartyTemplate';
 
@@ -91,12 +91,12 @@ class SmartyTemplate
     private string $cacheDir;
 
     /**
-     * 每次解析重置，保证嵌套循环/区块的变量名不冲突
+     * Reset on every parse to prevent variable-name collisions across nested loops/sections.
      */
     private int $blockSeq = 0;
 
     /**
-     * {cycle} 的运行期状态
+     * Runtime state of {cycle}.
      * @var array<string,int>
      */
     private static array $cycleState = [];
@@ -109,10 +109,10 @@ class SmartyTemplate
     }
 
     /**
-     * 渲染入口
-     * @param string $theme 主题名
-     * @param string $path 模板相对路径（不带 .php），如 index/list
-     * @param array $data 模板变量
+     * Render entry point.
+     * @param string $theme Theme name.
+     * @param string $path Template relative path (without .php), e.g. index/list.
+     * @param array $data Template variables.
      * @return string
      */
     public static function render(string $theme, string $path, array $data = []): string
@@ -121,7 +121,7 @@ class SmartyTemplate
     }
 
     /**
-     * 渲染一个模板文件；主题有 layout.php 时自动套骨架（片段的输出作为 $content 传进去）
+     * Render a template file; when the theme has layout.php it is wrapped automatically (the partial output is passed in as $content).
      */
     public function output(string $path, array $data = []): string
     {
@@ -130,7 +130,7 @@ class SmartyTemplate
             $rel .= '.php';
         }
         $file = $this->themeDir . '/' . $rel;
-        // 平铺主题：控制器仍按 index/list 取模板，主题根目录有 list.php 就直接用
+        // Flat themes: the controller still picks templates via index/list; if the theme root has list.php it is used directly.
         if (!is_file($file) && strpos($rel, '/') !== false) {
             $flat = basename($rel);
             if (is_file($this->themeDir . '/' . $flat)) {
@@ -142,7 +142,7 @@ class SmartyTemplate
             return '';
         }
 
-        // 当前请求元信息统一挂在 $site.meta，并平铺 $site.template
+        // Current-request metadata is uniformly attached to $site.meta, with $site.template flattened as well.
         $site = is_array($data['site'] ?? null) ? $data['site'] : [];
         $meta = is_array($site['meta'] ?? null) ? $site['meta'] : [];
         if (empty($meta['title'])) {
@@ -169,10 +169,10 @@ class SmartyTemplate
     }
 
     /**
-     * 供 {include file="xxx"} 引入子模板
-     * @param string $name 子模板名（可带目录，不带 .php）
-     * @param array $vars 上层模板的全部变量
-     * @param string $from 上层模板所在相对目录
+     * Used by {include file="xxx"} to pull in a sub-template.
+     * @param string $name Sub-template name (may include a directory, without .php).
+     * @param array $vars All variables of the parent template.
+     * @param string $from Relative directory of the parent template.
      * @return string
      */
     public function inc(string $name, array $vars = [], string $from = ''): string
@@ -185,7 +185,7 @@ class SmartyTemplate
     }
 
     /**
-     * 执行编译后的模板
+     * Execute the compiled template.
      */
     private function renderFile(string $file, array $data): string
     {
@@ -209,7 +209,7 @@ class SmartyTemplate
     }
 
     /**
-     * 模板默认变量：模板可以放心引用这些名字，控制器没传也不会报警告
+     * Default template variables: templates can safely reference these names without warnings when the controller does not pass them.
      * @return array
      */
     private static function defaults(): array
@@ -246,7 +246,7 @@ class SmartyTemplate
     }
 
     /**
-     * 找子模板相对路径：优先当前目录，其次主题根目录
+     * Find the relative path of a sub-template: current directory first, then the theme root.
      */
     private function locate(string $name, string $from): ?string
     {
@@ -260,7 +260,7 @@ class SmartyTemplate
         $candidates = [];
         if (strpos($name, '/') !== false) {
             $candidates[] = $name . '.php';
-            // {include file="components/comment"} 这类写法，目录不存在时回退到根目录同名文件
+            // For syntax like {include file="components/comment"}, fall back to the same-named file in the root when the directory does not exist.
             $candidates[] = basename($name) . '.php';
         } else {
             if ($from !== '') {
@@ -277,7 +277,7 @@ class SmartyTemplate
     }
 
     /**
-     * 编译模板文件，返回编译后的 PHP 文件路径
+     * Compile a template file and return the path of the compiled PHP file.
      */
     private function compile(string $file): string
     {
@@ -301,9 +301,10 @@ class SmartyTemplate
     }
 
     /**
-     * 语法翻译：逐字符扫描，支持嵌套块、literal、PHP 代码块，避免正则误伤字符串里的花括号
-     * @param string $src 模板原文
-     * @param string $fromDir 当前模板相对目录（子模板查找用）
+     * Syntax translation: scan character by character, supporting nested blocks, literal and PHP code blocks, avoiding regex
+     * mis-handling of braces inside strings.
+     * @param string $src Raw template text.
+     * @param string $fromDir Relative directory of the current template (used to locate sub-templates).
      * @return string
      */
     private function parse(string $src, string $fromDir): string
@@ -317,7 +318,7 @@ class SmartyTemplate
             $open = strpos($src, '{', $i);
             $phpOpen = strpos($src, '<?', $i);
 
-            // 模板里允许写原生 PHP，整段跳过，避免把 PHP 花括号当标签
+            // Native PHP is allowed in templates; skip whole PHP segments to avoid treating PHP braces as tags.
             if ($phpOpen !== false && ($open === false || $phpOpen < $open)) {
                 $phpClose = strpos($src, '?>', $phpOpen);
                 if ($phpClose === false) {
@@ -341,7 +342,7 @@ class SmartyTemplate
                 break;
             }
 
-            // 注释 {* ... *}
+            // Comments {* ... *}
             if ($src[$open + 1] === '*') {
                 $end = strpos($src, '*}', $open + 2);
                 if ($end === false) {
@@ -362,7 +363,7 @@ class SmartyTemplate
             $raw = '{' . $content . '}';
             $trimmed = trim($content);
 
-            // {php} ... {/php} 原样编译成 PHP 代码块
+            // {php} ... {/php} compiles verbatim into a PHP code block.
             if (preg_match('/^php\s*$/i', $trimmed)) {
                 $hasClose = preg_match('/\{\s*\/php\s*\}/i', $src, $m, PREG_OFFSET_CAPTURE, $end + 1);
                 if (!$hasClose) {
@@ -378,7 +379,7 @@ class SmartyTemplate
                 continue;
             }
 
-            // {literal} 原样输出到 {/literal}
+            // {literal} outputs verbatim up to {/literal}
             if (preg_match('/^literal\b/i', $trimmed)) {
                 $close = stripos($src, '{/literal}', $end + 1);
                 if ($close === false) {
@@ -399,7 +400,7 @@ class SmartyTemplate
     }
 
     /**
-     * 从 { 开始读取一个标签，字符串里的 } 不结束标签
+     * Read one tag starting from {; a } inside a string does not end the tag.
      * @return array{0:?string,1:int}
      */
     private function readTag(string $src, int $open): array
@@ -438,7 +439,7 @@ class SmartyTemplate
     }
 
     /**
-     * 编译单个标签
+     * Compile a single tag.
      */
     private function compileTag(string $content, string $raw, string $fromDir, array &$stack): string
     {
@@ -454,7 +455,7 @@ class SmartyTemplate
             return $this->compileOutput($tag, $stack);
         }
 
-        // {:func(...)} 输出函数简写
+        // {:func(...)} output-function shorthand.
         if ($tag[0] === ':') {
             return $this->compileOutput(ltrim(substr($tag, 1)), $stack);
         }
@@ -550,7 +551,7 @@ class SmartyTemplate
                 return '<?php ob_start(); ?>';
 
             case 'nocache':
-                // 编译型模板没有缓存区块，占位兼容旧模板
+                // Compiled templates have no cached blocks; this placeholder keeps old templates compatible.
                 $stack[] = ['type' => 'nocache'];
                 return '';
 
@@ -576,11 +577,11 @@ class SmartyTemplate
                 return '<?php continue; ?>';
 
             case 'literal':
-                // parse() 已经处理 literal 块，这里只兜底
+                // parse() already handles literal blocks; this is only a fallback here.
                 return $raw;
         }
 
-        // {func(...)} 函数标签
+        // {func(...)} function tag.
         if ($name !== '') {
             [$funcBase, $funcFilters] = $this->splitModifiers($tag);
             if (preg_match('/^([A-Za-z_][A-Za-z0-9_]*)\s*\((.*)\)$/s', trim($funcBase), $fm)) {
@@ -598,7 +599,7 @@ class SmartyTemplate
     }
 
     /**
-     * 关闭标签
+     * Closing tag.
      */
     private function closeTag(string $name, string $raw, array &$stack): string
     {
@@ -715,7 +716,7 @@ class SmartyTemplate
             }
             $name = trim((string) ($attrs['name'] ?? ''), '\'"');
         } else {
-            // 兼容 {foreach $arr as $k => $v name="list"}
+            // Compatible with {foreach $arr as $k => $v name="list"}
             $name = trim((string) ($attrs['name'] ?? ''), '\'"');
             $positional = (string) preg_replace('/\s+name\s*=\s*(?:"[^"]*"|\'[^\']*\'|\S+)/s', '', $rest);
             if (!preg_match('/^(.+?)\s+as\s+(.+)$/s', trim($positional), $m)) {
@@ -850,7 +851,7 @@ class SmartyTemplate
     }
 
     /**
-     * {for $i=1 to 10 step 2} 或 {for start="1" end="10" name="i"}
+     * {for $i=1 to 10 step 2} or {for start="1" end="10" name="i"}
      */
     private function compileForOpen(string $rest, string $raw, array &$stack): string
     {
@@ -1166,7 +1167,7 @@ class SmartyTemplate
         }
         $nameCode = $this->compileAttribute($attrs['file'], $stack);
 
-        // 除 file / assign / 缓存参数外的属性，会作为变量传进被包含模板
+        // Attributes other than file / assign / caching params are passed as variables into the included template.
         $extra = [];
         foreach ($attrs as $key => $value) {
             if (in_array($key, ['file', 'assign', 'cache_id', 'compile_id', 'caching', 'cache_lifetime', 'scope'], true)) {
@@ -1205,7 +1206,7 @@ class SmartyTemplate
     }
 
     /**
-     * 输出标签 {$expr|filter}
+     * Output tag {$expr|filter}
      */
     private function compileOutput(string $tag, array $stack): string
     {
@@ -1228,7 +1229,7 @@ class SmartyTemplate
     }
 
     /**
-     * 函数标签，返回 PHP 表达式；未知函数返回 null
+     * Function tag; returns a PHP expression; null for unknown functions.
      */
     private function compileFunction(string $name, string $argsRaw, array $stack): ?string
     {
@@ -1245,7 +1246,7 @@ class SmartyTemplate
     }
 
     /**
-     * 函数/过滤器参数列表
+     * Function/modifier parameter list.
      */
     private function compileArgs(string $args, array $stack): string
     {
@@ -1261,7 +1262,7 @@ class SmartyTemplate
     }
 
     /**
-     * 表达式翻译：变量、字符串和 Smarty 单词运算符
+     * Expression translation: variables, strings and Smarty word operators.
      */
     private function expr(string $code, array $stack = []): string
     {
@@ -1295,7 +1296,7 @@ class SmartyTemplate
                 continue;
             }
 
-            // Smarty 判断后缀：is even / is odd / is [not] div by N
+            // Smarty test suffixes: is even / is odd / is [not] div by N
             if (preg_match('/\Gis\s+(not\s+)?(even|odd)\b/i', $code, $m, 0, $i)) {
                 $prev = $i > 0 ? $code[$i - 1] : '';
                 if (!preg_match('/[A-Za-z0-9_$]/', $prev)) {
@@ -1317,7 +1318,7 @@ class SmartyTemplate
                 }
             }
 
-            // Smarty 单词运算符
+            // Smarty word operators.
             if (preg_match('/\G(eq|ne|neq|gt|ge|gte|lt|le|lte|and|or|not|mod)\b/i', $code, $m, 0, $i)) {
                 $prev = $i > 0 ? $code[$i - 1] : '';
                 if (!preg_match('/[A-Za-z0-9_$]/', $prev)) {
@@ -1341,15 +1342,15 @@ class SmartyTemplate
     }
 
     /**
-     * 变量路径翻译
-     * @param string $code 完整表达式
-     * @param int $i 当前位置（$ 的下标）
-     * @param array $stack 当前块上下文
+     * Translate a variable path.
+     * @param string $code Full expression.
+     * @param int $i Current position (index of $).
+     * @param array $stack Current block context.
      * @return string
      */
     private function compileVariable(string $code, int &$i, array $stack): string
     {
-        $i++; // 跳过 $
+        $i++; // Skip $
         if (!preg_match('/\G[A-Za-z_][A-Za-z0-9_]*/', $code, $m, 0, $i)) {
             return '$';
         }
@@ -1516,7 +1517,7 @@ class SmartyTemplate
     }
 
     /**
-     * 循环属性：$item@index
+     * Loop attributes: $item@index
      */
     private function loopProperty(string $var, string $prop, array $stack): string
     {
@@ -1530,7 +1531,7 @@ class SmartyTemplate
     }
 
     /**
-     * 循环属性代码
+     * Loop-attribute code.
      */
     private function loopPropertyCode(array $ctx, string $prop): string
     {
@@ -1560,7 +1561,7 @@ class SmartyTemplate
     }
 
     /**
-     * 命名 foreach 属性：{$smarty.foreach.list.index}
+     * Named foreach attribute: {$smarty.foreach.list.index}
      */
     private function namedLoopProperty(string $name, string $prop, array $stack): string
     {
@@ -1573,7 +1574,7 @@ class SmartyTemplate
     }
 
     /**
-     * 命名 section 属性：{$smarty.section.i.index}
+     * Named section attribute: {$smarty.section.i.index}
      */
     private function namedSectionProperty(string $name, string $prop, array $stack): string
     {
@@ -1612,7 +1613,7 @@ class SmartyTemplate
     }
 
     /**
-     * 读取 [] 内的 key，i 指向 [
+     * Read the key inside []; i points at [
      */
     private function readBracket(string $code, int &$i): ?string
     {
@@ -1638,7 +1639,7 @@ class SmartyTemplate
     }
 
     /**
-     * 数组下标翻译；section 名称直接映射到 section 的 index 变量
+     * Translate array indexes; a section name maps directly to the section's index variable.
      */
     private function compileKey(string $raw, array $stack): string
     {
@@ -1664,7 +1665,7 @@ class SmartyTemplate
     }
 
     /**
-     * 变量名归一化：item / $item
+     * Normalize a variable name: item / $item
      */
     private function normalizeVarName(string $name): string
     {
@@ -1675,7 +1676,7 @@ class SmartyTemplate
     }
 
     /**
-     * 属性值：带引号按字符串，否则按表达式
+     * Attribute value: quoted values are strings, otherwise expressions.
      */
     private function compileAttribute(string $value, array $stack): string
     {
@@ -1690,7 +1691,7 @@ class SmartyTemplate
     }
 
     /**
-     * 属性列表：key="value" key='value' key=value
+     * Attribute list: key="value" key='value' key=value
      * @return array<string,string>
      */
     private function parseAttributes(string $str): array
@@ -1711,7 +1712,7 @@ class SmartyTemplate
     }
 
     /**
-     * 按顶层分隔符切分，过滤字符串/括号里的分隔符
+     * Split on top-level separators, ignoring separators inside strings/parentheses.
      * @return string[]
      */
     private function splitTopLevel(string $str, string $delim): array
@@ -1755,7 +1756,7 @@ class SmartyTemplate
     }
 
     /**
-     * 拆分输出表达式和过滤器链
+     * Split the output expression from the modifier chain.
      * @return array{0:string,1:string[]}
      */
     private function splitModifiers(string $tag): array
@@ -1790,7 +1791,7 @@ class SmartyTemplate
                 continue;
             }
             if ($depth === 0 && $c === '|') {
-                // 不把 || 当作过滤器分隔
+                // Do not treat || as a modifier separator.
                 if (($i + 1 < $len && $tag[$i + 1] === '|') || ($i > 0 && $tag[$i - 1] === '|')) {
                     continue;
                 }
@@ -1810,7 +1811,7 @@ class SmartyTemplate
     }
 
     /**
-     * 表达式 + 过滤器
+     * Expression plus modifiers.
      */
     private function compileValue(string $code, array $stack): string
     {
@@ -1830,7 +1831,7 @@ class SmartyTemplate
     }
 
     /**
-     * 过滤器翻译
+     * Modifier translation.
      */
     private function compileFilter(string $expr, string $spec, array $stack): string
     {
@@ -1957,13 +1958,13 @@ class SmartyTemplate
                 return 'print_r(' . $expr . ', true)';
 
             default:
-                // 未实现的过滤器保持原值，不报错
+                // Unimplemented modifiers keep the original value without raising an error.
                 return $expr;
         }
     }
 
     /**
-     * 过滤器参数：字符串保留，变量/数字走表达式
+     * Modifier arguments: strings are kept literally; variables/numbers go through expression parsing.
      */
     private function compileFilterArg(string $arg, array $stack): string
     {
@@ -1984,7 +1985,7 @@ class SmartyTemplate
     }
 
     /**
-     * 去掉引号取字面量
+     * Strip quotes and take the literal value.
      */
     private function literalString(string $value): string
     {
@@ -1996,7 +1997,7 @@ class SmartyTemplate
     }
 
     /**
-     * 第一个顶层冒号
+     * The first top-level colon.
      */
     private function firstTopLevelColon(string $str): int|false
     {
@@ -2035,7 +2036,7 @@ class SmartyTemplate
     }
 
     /**
-     * 当前栈顶类型
+     * Current top-of-stack type.
      */
     private function topIs(array $stack, string $type): bool
     {
@@ -2043,7 +2044,7 @@ class SmartyTemplate
     }
 
     /**
-     * 栈顶
+     * Top of stack.
      */
     private function top(array $stack): ?array
     {
@@ -2051,7 +2052,7 @@ class SmartyTemplate
     }
 
     /**
-     * 模板里 {$arr|count} 用，兼容数组、Countable 和字符串
+     * Used by {$arr|count} in templates; compatible with arrays, Countable and strings.
      * @param mixed $value
      * @return int
      */
@@ -2064,7 +2065,7 @@ class SmartyTemplate
     }
 
     /**
-     * 纯文本按字符截断（{$content|truncate:120}），不做标签处理
+     * Truncate plain text by characters ({$content|truncate:120}) without tag processing.
      * @param mixed $value
      * @param int $len
      * @param string $etc
@@ -2080,9 +2081,9 @@ class SmartyTemplate
     }
 
     /**
-     * 逐级取值：数组、对象属性、无参方法、Eloquent 属性与关系都支持，取不到给 null
+     * Resolve a value level by level: arrays, object properties, zero-arg methods, Eloquent attributes and relations are all supported; null when unavailable.
      * @param mixed $target
-     * @param string $path 点号路径，如 title / category.name / link
+     * @param string $path Dot path, e.g. title / category.name / link.
      * @return mixed
      */
     public static function get($target, string $path)
@@ -2100,7 +2101,7 @@ class SmartyTemplate
     }
 
     /**
-     * 动态下标：数组、ArrayAccess、对象属性都支持
+     * Dynamic index: arrays, ArrayAccess and object properties are all supported.
      * @param mixed $target
      * @param mixed $key
      * @return mixed
@@ -2123,7 +2124,7 @@ class SmartyTemplate
     }
 
     /**
-     * 取一层
+     * Resolve one level.
      * @param mixed $target
      * @param string $seg
      * @return mixed
@@ -2133,8 +2134,8 @@ class SmartyTemplate
         if (is_array($target)) {
             return $target[$seg] ?? null;
         }
-        // Eloquent 模型：属性 → 已加载关系 → 无参方法。不能直接用 offsetExists，
-        // 否则 getAttribute 会把 link() 这类普通方法当成关系方法并抛 LogicException
+        // Eloquent model: attribute -> loaded relation -> zero-arg method. Do not use offsetExists directly,
+        // Otherwise getAttribute would treat ordinary methods such as link() as relation methods and throw LogicException.
         if ($target instanceof \Illuminate\Database\Eloquent\Model) {
             $attrs = $target->getAttributes();
             if (array_key_exists($seg, $attrs)) {
@@ -2160,7 +2161,7 @@ class SmartyTemplate
     }
 
     /**
-     * 调用无参公共方法；关系方法取关系结果
+     * Call a zero-arg public method; relation methods return the relation result.
      * @param object $target
      * @param string $seg
      * @return mixed
@@ -2182,9 +2183,9 @@ class SmartyTemplate
     }
 
     /**
-     * 日期格式化，兼容 Carbon / 时间戳 / 日期字符串；{date('Y-m-d', $article.created_at)}
+     * Date formatting compatible with Carbon / timestamps / date strings; {date('Y-m-d', $article.created_at)}
      * @param string $format
-     * @param mixed $value 传空取当前时间
+     * @param mixed $value Empty means the current time.
      * @return string
      */
     public static function dt(string $format, $value = null): string
@@ -2203,7 +2204,7 @@ class SmartyTemplate
     }
 
     /**
-     * 转义输出
+     * Escape output.
      * @param mixed $value
      * @return string
      */
@@ -2213,9 +2214,9 @@ class SmartyTemplate
     }
 
     /**
-     * 去除标签后截断输出（标题、摘要、评论内容用这个）
+     * Strip tags then truncate output (used for titles, summaries and comment content).
      * @param mixed $html
-     * @param int $len 0 表示不截断
+     * @param int $len 0 means no truncation.
      * @param string $suffix
      * @return string
      */
@@ -2229,7 +2230,7 @@ class SmartyTemplate
     }
 
     /**
-     * 原样输出（正文 HTML）
+     * Output as-is (body HTML).
      * @param mixed $value
      * @return string
      */
@@ -2239,7 +2240,7 @@ class SmartyTemplate
     }
 
     /**
-     * 插件静态资源 URL，如 {asset('css/smarty-default.css')}
+     * Plugin static-asset URL, e.g. {asset('css/smarty-default.css')}
      */
     public static function asset(string $path): string
     {
@@ -2247,7 +2248,7 @@ class SmartyTemplate
     }
 
     /**
-     * {math} 计算简单算式，变量已由模板编译成数值
+     * {math} evaluates a simple expression; variables have already been compiled into values by the template compiler.
      * @param string $equation
      * @param array $vars
      * @param string $format
@@ -2275,8 +2276,8 @@ class SmartyTemplate
     }
 
     /**
-     * 安全算术表达式求值（{math} 专用）：仅允许数字、+ - * / %、括号、一元正负号与小数；
-     * 遇非法字符、括号不闭合、除零等返回 null。用纯解析替代 eval，避免动态代码执行告警。
+     * Safe arithmetic expression evaluation (for {math} only): only numbers, + - * / %, parentheses, unary signs and decimals are allowed;
+     * returns null on illegal characters, unclosed parentheses, division by zero, etc. Pure parsing replaces eval to avoid dynamic-code-execution warnings.
      */
     private static function evaluateArithmetic(string $expr): ?float
     {
@@ -2397,7 +2398,7 @@ class SmartyTemplate
     }
 
     /**
-     * {html_options}：输出 option 列表；带 name 时自动包 select
+     * {html_options}: output an option list; when name is given it is automatically wrapped in select.
      * @param array $data
      * @return string
      */
@@ -2475,7 +2476,7 @@ class SmartyTemplate
     }
 
     /**
-     * options / values+output 统一成 value => label
+     * Normalize options / values+output into value => label.
      * @param array $data
      * @return array
      */
@@ -2509,7 +2510,7 @@ class SmartyTemplate
     }
 
     /**
-     * 宽松布尔值
+     * Loose boolean conversion.
      * @param mixed $value
      * @return bool
      */
@@ -2538,7 +2539,7 @@ class SmartyTemplate
     }
 
     /**
-     * 缩进多行文本
+     * Indent multi-line text.
      * @param mixed $value
      * @param int $num
      * @return string
@@ -2550,7 +2551,7 @@ class SmartyTemplate
     }
 
     /**
-     * 单词数
+     * Word count.
      * @param mixed $value
      * @return int
      */
@@ -2564,7 +2565,7 @@ class SmartyTemplate
     }
 
     /**
-     * 字符间插空格
+     * Insert spaces between characters.
      * @param mixed $value
      * @return string
      */
@@ -2603,7 +2604,7 @@ class SmartyTemplate
     }
 
     /**
-     * Smarty strftime 风格格式转 PHP date 格式
+     * Convert Smarty strftime-style format to PHP date format.
      */
     private function strftimeToDate(string $format): string
     {

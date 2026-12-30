@@ -23,13 +23,13 @@ class Comment extends Model
         'updated_at'
     ];
 
-    // 关联用户
+    // Related user
     public function user()
     {
         return $this->belongsTo(User::class);
     }
 
-    // 关联内容（按 model_key 指向对应模型的内容表）
+    // Related content (points to the corresponding model's content table via model_key)
     public function article()
     {
         $key = (string)($this->model_key ?: ModelService::DEFAULT_KEY);
@@ -37,25 +37,25 @@ class Comment extends Model
         return new BelongsTo($related->newQuery(), $this, 'article_id', 'id', 'article');
     }
 
-    // 关联父评论
+    // Related parent comment
     public function parent()
     {
         return $this->belongsTo(Comment::class, 'parent_id');
     }
 
-    // 关联子评论
+    // Related child comments
     public function replies()
     {
         return $this->hasMany(Comment::class, 'parent_id')->where('status', 1)->orderBy('id', 'desc');
     }
 
-    // 关联点赞
+    // Related likes
     public function commentLikes()
     {
         return $this->hasMany(CommentLike::class);
     }
 
-    // 是否已点赞
+    // Whether the current user has liked it
     public function isLikedBy($userId)
     {
         return $this->commentLikes()->where('user_id', $userId)->exists();

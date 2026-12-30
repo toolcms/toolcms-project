@@ -11,18 +11,18 @@ use support\Request;
 use support\Response;
 
 /**
- * 单页管理：关于我们、联系方式等独立页面
+ * Single-page management: independent pages such as About Us and Contact.
  */
 class PageController
 {
     /**
-     * 单页列表
+     * Single-page list.
      * @param Request $request
      * @return Response
      */
     public function index(Request $request): Response
     {
-        // layui table 用 GET 拉数据，这里兼容 JSON 与普通页面两种请求
+        // layui table fetches data via GET; here both JSON and ordinary-page requests are supported.
         if ($request->expectsJson() || $request->get('page') || $request->get('limit')) {
             return $this->getList($request);
         }
@@ -33,7 +33,7 @@ class PageController
     }
 
     /**
-     * 新增单页页面
+     * Add a single page.
      * @param Request $request
      * @return Response
      */
@@ -62,7 +62,7 @@ class PageController
     }
 
     /**
-     * 保存单页
+     * Save a page.
      * @param Request $request
      * @return Response
      */
@@ -70,7 +70,7 @@ class PageController
     {
         $data = $request->post();
 
-        // 新增时应用默认值 / 填充规则；必填项由字段管理里的「必填」开关统一校验
+        // Apply defaults/fill rules on creation; required items are validated uniformly by the "required" switch in field management.
         $data = FieldService::applyDefaults('page', $data, 0);
 
         if ($msg = FieldService::validate('page', $data, false)) {
@@ -111,7 +111,7 @@ class PageController
     }
 
     /**
-     * 编辑单页页面
+     * Edit-page page.
      * @param Request $request
      * @param int $id
      * @return Response
@@ -132,7 +132,7 @@ class PageController
     }
 
     /**
-     * 更新单页
+     * Update a page.
      * @param Request $request
      * @param int $id
      * @return Response
@@ -145,7 +145,7 @@ class PageController
         }
 
         $data = $request->post();
-        // 必填项由字段管理里的「必填」开关统一校验
+        // Required items are validated uniformly by the "required" switch in field management.
         if ($msg = FieldService::validate('page', $data, false)) {
             return json(['code' => 1, 'msg' => $msg]);
         }
@@ -187,7 +187,7 @@ class PageController
     }
 
     /**
-     * 删除单页（支持单个和批量）
+     * Delete pages (supports single and bulk).
      * @param Request $request
      * @return Response
      */
@@ -213,7 +213,7 @@ class PageController
     }
 
     /**
-     * 修改单页状态
+     * Change page status.
      * @param Request $request
      * @return Response
      */
@@ -239,7 +239,7 @@ class PageController
     }
 
     /**
-     * 单页列表 JSON
+     * Page-list JSON.
      * @param Request $request
      * @return Response
      */
@@ -285,7 +285,7 @@ class PageController
     }
 
     /**
-     * 填充允许写入的字段
+     * Fill in the fields allowed to be written.
      * @param Page $page
      * @param array $data
      * @return void
@@ -310,7 +310,7 @@ class PageController
     }
 
     /**
-     * 生成唯一单页别名，留空时用标题生成
+     * Generate a unique page slug; when empty, generate from the title.
      * @param string $raw
      * @param string $title
      * @param int $ignoreId
@@ -330,7 +330,7 @@ class PageController
             $s = 'page-' . $s;
         }
 
-        // 无后缀时这些路径会被前台固定路由占用，避免单页打不开
+        // Without a suffix, these paths are occupied by fixed front-end routes, avoiding pages that cannot be opened.
         if (in_array($s, ['search', 'tags', 'author', 'page', 'list', 'article'], true)) {
             $s .= '-page';
         }
@@ -348,7 +348,7 @@ class PageController
     }
 
     /**
-     * 单页别名是否被单页或文章占用；同后缀下同级别路径会互相覆盖
+     * Whether a page slug is taken by a page or article; paths at the same level under the same suffix overwrite each other.
      * @param string $slug
      * @param int $ignoreId
      * @return bool

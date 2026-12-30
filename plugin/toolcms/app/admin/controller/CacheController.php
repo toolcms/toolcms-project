@@ -8,7 +8,7 @@ use support\Request;
 use support\Response;
 
 /**
- * 系统设置 → 系统清理
+ * System Settings -> System Cleanup.
  */
 class CacheController
 {
@@ -55,7 +55,7 @@ class CacheController
     }
 
     /**
-     * 清理界面勾选的缓存条目
+     * Clean cache entries selected in the UI.
      */
     public function clear(Request $request): Response
     {
@@ -98,7 +98,7 @@ class CacheController
     }
 
     /**
-     * 清理 plugin/toolcms/public 下不含任何文件的空目录
+     * Clean empty directories under plugin/toolcms/public that contain no files.
      */
     public function emptyDirs(Request $request): Response
     {
@@ -113,7 +113,7 @@ class CacheController
     }
 
     /**
-     * 重置外部清理令牌
+     * Reset the external cleanup token.
      */
     public function token(Request $request): Response
     {

@@ -3,10 +3,10 @@
 namespace plugin\toolcms\app\admin\service;
 
 /**
- * 后台菜单顺序。
+ * Admin menu order.
  *
- * 只保存菜单 key 的先后顺序，不写数据库；文件放在
- * plugin/toolcms/config/menu_order.json，删除该文件即恢复默认顺序。
+ * Only the ordering of menu keys is saved, not the database; the file lives at
+ * plugin/toolcms/config/menu_order.json, and deleting it restores the default order.
  */
 class MenuOrder
 {
@@ -37,7 +37,7 @@ class MenuOrder
     }
 
     /**
-     * 保存顺序文件。返回 [是否成功, 提示]。
+     * Save the order file. Returns [success, message].
      *
      * @return array{0:bool,1:string}
      */
@@ -86,7 +86,7 @@ class MenuOrder
     }
 
     /**
-     * 按保存的顺序重排菜单树；新出现、未登记的菜单保持原相对顺序排在后面。
+     * Reorder the menu tree according to the saved order; newly appeared, unregistered menus keep their original relative order and are appended at the end.
      */
     public static function apply(array $items): array
     {
@@ -95,7 +95,7 @@ class MenuOrder
     }
 
     /**
-     * 递归重排一级菜单和子菜单。
+     * Recursively reorder top-level menus and submenus.
      */
     protected static function sortLevel(array $items, array $keys, array $order): array
     {
@@ -141,7 +141,7 @@ class MenuOrder
     }
 
     /**
-     * 只保留合法 key，去掉空值、重复项和超深数据。
+     * Keep only valid keys; drop empty values, duplicates and over-deep data.
      *
      * @return array{version:int,top:array<int,string>,children:array<string,array<int,string>>}
      */

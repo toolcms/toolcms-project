@@ -15,7 +15,7 @@
 use support\Request;
 
 return [
-    // 生产默认关闭调试；需要排查异常时启动前设置环境变量 WEBMAN_DEBUG=1
+    // Debug is off by default in production; to troubleshoot an exception, set the WEBMAN_DEBUG=1 environment variable before startup
     'debug' => getenv('WEBMAN_DEBUG') === '1',
     'error_reporting' => getenv('WEBMAN_DEBUG') === '1' ? E_ALL : (E_ALL & ~E_DEPRECATED & ~E_NOTICE),
     'default_timezone' => 'Asia/Shanghai',

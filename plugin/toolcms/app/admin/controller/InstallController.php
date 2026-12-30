@@ -11,9 +11,11 @@ class InstallController
 {
     public function index(Request $request): Response
     {
-        // 只要没有确认“已安装”就保留安装器入口：全新部署时数据库缺失属正常情况，
-        // 瞬时数据库异常也不应阻断表单。test()/run() 使用表单填写的 PDO 凭据连接，
-        // run() 在执行任何 DDL 前还会再次检查目标库是否已存在管理员。
+        // The installer stays reachable unless an administrator already exists:
+        // a missing database is expected on a fresh deployment, and a transient
+        // database error must not block the form. test()/run() connect with the
+        // submitted PDO credentials and run() re-checks the target database for
+        // an existing administrator before executing any DDL.
         if (InstallService::state() === InstallService::STATE_INSTALLED) {
             return redirect('/app/toolcms/admin/login')->withHeader('Cache-Control', 'no-store');
         }
@@ -63,7 +65,7 @@ class InstallController
             $nickname = trim((string)$request->post('admin_nickname', ''));
             $pdo = InstallService::connect($config, true);
 
-            // 以用户填写的目标库为准判断是否已安装，而不是当前进程连着的旧库
+            // Judge installation status by the target database the user filled in, not the old database the current process is connected to.
             $tableStmt = $pdo->query("SHOW TABLES LIKE 'toolcms_users'");
             if ($tableStmt && $tableStmt->fetch()) {
                 $countStmt = $pdo->query('SELECT COUNT(*) FROM toolcms_users');

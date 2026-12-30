@@ -9,10 +9,10 @@ use support\Response;
 use Throwable;
 
 /**
- * TOOLCMS 插件前台入口
+ * TOOLCMS plugin front-end entry.
  *
- * 地址：/app/toolcms/plugins/{插件目录名}/{动作}
- * 动作由插件目录下的 front.php 提供，返回一个 [动作 => callable] 的数组：
+ * URL: /app/toolcms/plugins/{plugin-dir}/{action}
+ * Actions are provided by front.php in the plugin directory, which returns an array of [action => callable]:
  *
  *   // plugin/toolcms/plugins/sample/front.php
  *   return [
@@ -21,20 +21,20 @@ use Throwable;
  *       },
  *   ];
  *
- * 这层入口在 webman 启动时就注册好了，插件启用后即可访问，
- * 不需要为每个插件单独注册路由，也不用重载进程。
+ * This entry is registered at webman startup, so it is reachable as soon as a plugin is enabled;
+ * there is no need to register routes per plugin or reload the process.
  */
 class PluginFrontController
 {
     /**
-     * 插件前台页面默认公开访问（sitemap、feed、统计回调这类场景）
-     * 需要登录才能看的插件，在 front.php 里自行判断 session('user')
-     * @var string
-     */
+ * Plugin front-end pages are public by default (sitemap, feed, stats callbacks, etc.).
+ * Plugins that require login should check session('user') themselves in front.php.
+ * @var string
+ */
     protected $noNeedLogin = '*';
 
     /**
-     * 执行插件前台动作
+     * Execute a plugin front-end action.
      * @param Request $request
      * @param string $name
      * @param string $action

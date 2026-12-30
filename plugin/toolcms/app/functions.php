@@ -17,8 +17,8 @@ if (!function_exists('csrf_field')) {
 
 if (!function_exists('toolcms_front_base')) {
     /**
-     * 前台内容地址前缀：首页入口为根域名时为空，否则为 /app/toolcms。
-     * 所有对外的文章、栏目、标签、单页、作者、搜索链接都必须经过这里。
+     * Front-end content URL prefix: empty when the home entry is the root domain, otherwise /app/toolcms.
+     * All external article, column, tag, single-page, author and search links must go through here.
      */
     function toolcms_front_base(): string
     {
@@ -28,7 +28,7 @@ if (!function_exists('toolcms_front_base')) {
 
 if (!function_exists('toolcms_front_url')) {
     /**
-     * 拼出跟随「首页入口」设置的前台路径。
+     * Build a front-end path that follows the "home entry" setting.
      */
     function toolcms_front_url(string $path = '/'): string
     {
@@ -39,7 +39,7 @@ if (!function_exists('toolcms_front_url')) {
         } else {
             $url = $base . $path;
         }
-        // 站群目录模式：插件可把站内链接统一加上 /prefix，避免分站链接回落到主站。
+        // Site-group directory mode: plugins can uniformly prefix in-site links with /prefix so subsite links do not fall back to the main site.
         $filtered = \plugin\toolcms\app\service\Hook::filter('toolcms.front.url', $url);
         return is_string($filtered) ? $filtered : $url;
     }
@@ -47,7 +47,7 @@ if (!function_exists('toolcms_front_url')) {
 
 if (!function_exists('toolcms_home_url')) {
     /**
-     * CMS 首页地址：系统设置里首页入口选根域名时返回 /，否则 /app/toolcms
+     * CMS home URL: returns / when the home entry is set to the root domain in system settings, otherwise /app/toolcms
      */
     function toolcms_home_url(): string
     {
@@ -57,7 +57,7 @@ if (!function_exists('toolcms_home_url')) {
 
 if (!function_exists('toolcms_category_url')) {
     /**
-     * 分类栏目地址（支持数组或模型），栏目地址由 routing.category_key 决定
+     * Category column URL (accepts array or model); the column URL is determined by routing.category_key
      */
     function toolcms_category_url($category): string
     {
@@ -77,10 +77,10 @@ if (!function_exists('toolcms_category_url')) {
 
 if (!function_exists('toolcms_field')) {
     /**
-     * 读取字段原始值
+     * Read the raw value of a field
      * @param string $object global/category/article/tag/comment/user
      * @param int $objectId
-     * @param string $name 字段标识
+     * @param string $name Field key
      * @param mixed $default
      * @return mixed
      */
@@ -92,7 +92,7 @@ if (!function_exists('toolcms_field')) {
 
 if (!function_exists('toolcms_field_model')) {
     /**
-     * 读取字段定义
+     * Read the field definition
      */
     function toolcms_field_model(string $object, string $name)
     {
@@ -102,7 +102,7 @@ if (!function_exists('toolcms_field_model')) {
 
 if (!function_exists('toolcms_field_text')) {
     /**
-     * 字段的纯文本展示（选择类映射为选项名称，多值用分隔符拼接）
+     * Plain-text rendering of a field (select types map to option names; multi-values joined with a separator)
      * @param string $object
      * @param int $objectId
      * @param string $name
@@ -142,7 +142,7 @@ if (!function_exists('toolcms_field_text')) {
 
 if (!function_exists('toolcms_field_html')) {
     /**
-     * 字段的 HTML 展示：图片输出 img，文件输出链接，其余输出文本
+     * HTML rendering of a field: images output as img, files as a link, everything else as text
      */
     function toolcms_field_html(string $object, int $objectId, string $name): string
     {
@@ -181,7 +181,7 @@ if (!function_exists('toolcms_field_html')) {
 
 if (!function_exists('toolcms_field_front_types')) {
     /**
-     * 前台用户中心支持的编辑类型
+     * Edit types supported by the front-end user center
      * @return array
      */
     function toolcms_field_front_types(): array
@@ -192,7 +192,7 @@ if (!function_exists('toolcms_field_front_types')) {
 
 if (!function_exists('toolcms_field_front_editable')) {
     /**
-     * 字段是否允许前台用户编辑
+     * Whether the field allows front-end user editing
      * @param mixed $field
      * @return bool
      */
@@ -204,9 +204,9 @@ if (!function_exists('toolcms_field_front_editable')) {
 
 if (!function_exists('toolcms_field_front_control')) {
     /**
-     * 前台用户中心的字段编辑控件（bootstrap 风格，name 统一 f_{字段标识}）
-     * @param mixed $field 字段定义
-     * @param mixed $value 当前值
+     * Field edit control for the front-end user center (bootstrap style; the name is uniformly f_{field_key})
+     * @param mixed $field Field definition
+     * @param mixed $value Current value
      * @return string
      */
     function toolcms_field_front_control($field, $value = null): string
@@ -317,11 +317,11 @@ if (!function_exists('toolcms_field_front_control')) {
 
 if (!function_exists('user_session_refresh')) {
     /**
-     * 取当前登录会员的最新资料（前台主题导航用于渲染头像与昵称）
+     * Get the latest profile of the currently logged-in member (used by the front-end theme nav to render avatar and nickname)
      *
-     * toolcms 主题模板（themes/default、themes/nav 的 layout.blade.php）调用了该函数，
-     * 但项目中的 user 插件(1.0.8) 并未提供，这里补充兼容实现：
-     * 从会话取会员 uid，回库刷新资料后写回会话，未登录或会员已不存在返回 null。
+     * The toolcms theme templates (layout.blade.php of themes/default and themes/nav) call this function,
+     * but the user plugin (1.0.8) in the project does not provide it, so a compatibility implementation is added here:
+     * read the member uid from the session, refresh the profile from the DB and write it back to the session; returns null when not logged in or the member no longer exists.
      *
      * @return array|null
      */

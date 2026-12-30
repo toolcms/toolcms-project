@@ -10,18 +10,18 @@ use Throwable;
 use Webman\Http\Response;
 
 /**
- * 本地应用（plugin/tool_*）前台 HTML 的插件过滤器出口。
+ * Plugin-filter exit for the front-end HTML of local apps (plugin/tool_*).
  *
- * TOOLCMS 自己的主题渲染在 ThemeService 里触发 toolcms.front.output，
- * 而本地应用各自渲染模板后直接 response()，走不到这条链路，
- * 于是 Schema / SEO / HTML 压缩 / 静态缓存 / 换词 / 客服挂件 等插件
- * 在本地应用前台全部“看起来没启用”。
+ * TOOLCMS's own theme rendering triggers toolcms.front.output inside ThemeService,
+ * whereas local apps render their templates and call response() directly, never reaching this chain,
+ * so plugins such as Schema / SEO / HTML compression / static cache / word replacement / customer-service widget
+ * all "look disabled" on the local-app front end.
  *
- * 这里作为全局中间件（放在列表最后，即响应阶段最先执行）统一补上：
- * 先过滤 HTML，再交给 optimized 整页缓存落盘，最后由 gzip 压缩。
+ * As a global middleware (placed last in the list, i.e. first to execute in the response phase), this fills the gap uniformly:
+ * filter the HTML first, then hand it to the optimized full-page cache for disk storage, and finally compress with gzip.
  *
- * 本地应用若在控制器里已经自行过滤（主应用模式走 fallback 路由时不经过中间件），
- * 可写 Context::set('toolcms.front.filtered', true)，此处会跳过，避免重复注入。
+ * If a local app has already filtered itself in its controller (in main-app mode the fallback route bypasses the middleware),
+ * it can call Context::set('toolcms.front.filtered', true), and this layer skips to avoid duplicate injection.
  */
 class FrontOutputFilter
 {
@@ -36,13 +36,13 @@ class FrontOutputFilter
     }
 
     /**
-     * 对一个已生成的前台 Response 执行 toolcms.front.output 过滤。
+     * Run toolcms.front.output filtering on an already-generated front-end Response.
      *
-     * 显式路由由本中间件 process() 调用；根模式 Route::fallback 由框架直接调用、不经过
-     * '@' 全局中间件，因此 plugin/toolcms/config/route.php 的 fallback 闭包复用本方法补齐
-     * 同一套输出处理（HTML 一行压缩、SEO/Schema 注入、换词、客服挂件等），保证所有
-     * tool_* 本地应用与站群分站在根模式/子目录模式下行为一致。
-     * 任何过滤异常都记录日志并原样返回响应，绝不让输出插件拖垮前台。
+     * Explicit routes call this via the middleware process(); the root-mode Route::fallback is invoked directly by the framework and does not pass through
+     * the '@' global middleware, so the fallback closure in plugin/toolcms/config/route.php reuses this method to complete
+     * the same output handling (one-line HTML compression, SEO/Schema injection, word replacement, customer-service widget, etc.), ensuring all
+     * tool_* local apps and site-group subsites behave consistently in root mode / subdirectory mode.
+     * Any filtering exception is logged and the response is returned unchanged; output plugins must never take down the front end.
      */
     public function filter(Request $request, Response $response): Response
     {
@@ -54,10 +54,10 @@ class FrontOutputFilter
             if ($html === '' || stripos($html, '</head>') === false) {
                 return $response;
             }
-            // 请求内幂等：本过滤器有两个入口——'@' 中间件 process() 与根模式 fallback 的
-            // route.php $filteredRun。无论该请求是否同时经过全局中间件，同一请求只执行一次
-            // toolcms.front.output 链，避免 schema/SEO 等非幂等插件被重复注入；与 tool_fcanfa
-            // 控制器自行过滤后写入的是同一个 Context 标记（请求结束由框架清理，不跨请求残留）。
+            // Idempotent within a request: this filter has two entry points - the '@' middleware process() and the root-mode fallback
+            // route.php $filteredRun. Whether or not the request also passes through the global middleware, it executes only once per request
+            // toolcms.front.output chain, avoiding non-idempotent plugins such as schema/SEO being injected twice; with tool_fcanfa
+            // When the controller filters by itself it writes the same Context flag (cleared by the framework at request end, no cross-request residue).
             Context::set('toolcms.front.filtered', true);
             $context = [
                 'theme' => 'local',
@@ -86,11 +86,11 @@ class FrontOutputFilter
             return false;
         }
         $path = ltrim((string) $request->path(), '/');
-        // 后台页面不注入前台插件输出
+        // Do not inject front-end plugin output into admin pages
         if (preg_match('#(^|/)admin(/|$)#i', $path)) {
             return false;
         }
-        // TOOLCMS 自己的前台已在 ThemeService 里过滤过，避免重复注入
+        // TOOLCMS's own front end has already been filtered in ThemeService; avoid duplicate injection
         if ($path === 'app/toolcms' || strpos($path, 'app/toolcms/') === 0) {
             return false;
         }

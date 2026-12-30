@@ -7,24 +7,24 @@ use support\Request;
 use support\Response;
 
 /**
- * 编辑器插件静态资源。
+ * Static assets for the editor plugin.
  *
- * 地址：/app/toolcms/editor/asset/{插件目录}/{文件路径}
- * 只允许访问已启用、type=editor 的插件目录内文件，避免把整个 plugins 目录暴露出去。
+ * URL: /app/toolcms/editor/asset/{plugin-dir}/{file-path}
+ * Only files inside enabled plugins of type=editor are served, so the whole plugins directory is never exposed.
  */
 class EditorAssetController
 {
     /**
-     * 默认公开，编辑器在后台页面里加载，资源本身不包含敏感数据
+     * Public by default; the editor is loaded inside admin pages and the assets themselves contain no sensitive data.
      * @var string
      */
     protected $noNeedLogin = '*';
 
     /**
-     * 输出资源
+     * Output an asset file.
      * @param Request $request
-     * @param string $name 插件目录名
-     * @param string $path 文件相对路径
+     * @param string $name Plugin directory name.
+     * @param string $path Relative file path.
      * @return Response
      */
     public function serve(Request $request, string $name = '', string $path = ''): Response

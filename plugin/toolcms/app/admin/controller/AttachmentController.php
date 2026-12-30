@@ -12,15 +12,15 @@ use support\Response;
 use Throwable;
 
 /**
- * TOOLCMS 附件管理
+ * TOOLCMS attachment management.
  *
- * 只管理 TOOLCMS 自己的上传目录 plugin/toolcms/public/upload，
- * 与 admin 插件的附件表、上传目录完全分开。
+ * Manages only TOOLCMS's own upload directory plugin/toolcms/public/upload,
+ * fully separated from the attachment tables and upload directory of the admin plugin.
  */
 class AttachmentController
 {
     /**
-     * 禁止出现在附件列表中的脚本/可执行扩展名
+     * Script/executable extensions forbidden from appearing in the attachment list.
      */
     protected const FORBIDDEN_EXT = [
         'php', 'php3', 'php4', 'php5', 'phtml', 'phar',
@@ -31,7 +31,7 @@ class AttachmentController
     ];
 
     /**
-     * 页面
+     * Page.
      */
     public function index(Request $request): Response
     {
@@ -41,7 +41,7 @@ class AttachmentController
     }
 
     /**
-     * 附件列表（直接扫描 TOOLCMS 上传目录）
+     * Attachment list (scans the TOOLCMS upload directory directly).
      */
     public function files(Request $request): Response
     {
@@ -146,7 +146,7 @@ class AttachmentController
     }
 
     /**
-     * 删除附件（只允许删除 TOOLCMS 上传目录内的普通文件）
+     * Delete an attachment (only ordinary files inside the TOOLCMS upload directory may be deleted).
      */
     public function delete(Request $request): Response
     {
@@ -192,7 +192,7 @@ class AttachmentController
             try {
                 EmptyDirectoryCleaner::clean(base_path('plugin/toolcms/public'));
             } catch (Throwable $e) {
-                // 清理空目录失败不影响附件删除结果
+                // Failure to clean empty directories does not affect the attachment deletion result.
             }
         }
 
@@ -207,7 +207,7 @@ class AttachmentController
     }
 
     /**
-     * 上传附件到 TOOLCMS 上传目录
+     * Upload an attachment to the TOOLCMS upload directory.
      */
     public function upload(Request $request): Response
     {
@@ -258,7 +258,7 @@ class AttachmentController
     }
 
     /**
-     * 栏目分类（用于按文章所属分类筛选附件）
+     * Category tree (used to filter attachments by the category of the article they belong to).
      * @return array<int, array{id:int, name:string, depth:int}>
      */
     protected function articleCategories(): array
@@ -268,7 +268,7 @@ class AttachmentController
     }
 
     /**
-     * 取得指定栏目及其所有子栏目的 ID
+     * Get the IDs of the specified category and all its subcategories.
      * @return int[]
      */
     protected function categoryTreeIds(int $categoryId): array
@@ -294,7 +294,7 @@ class AttachmentController
     }
 
     /**
-     * 收集指定栏目下文章引用到的附件相对路径
+     * Collect relative attachment paths referenced by articles under the specified category.
      * @return array<string, bool>
      */
     protected function articleAttachmentPaths(int $categoryId): array
@@ -313,7 +313,7 @@ class AttachmentController
     }
 
     /**
-     * 从文章缩略图或正文里提取 TOOLCMS 上传目录的附件路径
+     * Extract TOOLCMS upload-directory attachment paths from the article thumbnail or body.
      * @param array<string, bool> $paths
      */
     protected function collectAttachmentPaths(string $text, array &$paths): void
@@ -337,7 +337,7 @@ class AttachmentController
     }
 
     /**
-     * TOOLCMS 上传目录
+     * TOOLCMS upload directory.
      */
     protected function root(): string
     {
@@ -345,7 +345,7 @@ class AttachmentController
     }
 
     /**
-     * 相对路径转可访问地址
+     * Convert a relative path into an accessible URL.
      */
     protected function url(string $rel): string
     {
@@ -354,7 +354,7 @@ class AttachmentController
     }
 
     /**
-     * 是否允许显示/删除该相对路径
+     * Whether this relative path is allowed to be displayed/deleted.
      */
     protected function isAllowed(string $rel): bool
     {

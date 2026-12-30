@@ -8,16 +8,16 @@ use plugin\toolcms\app\model\ContentRecord;
 use support\Request;
 
 /**
- * 插件/主题共用的模型上下文。
+ * Model context shared by plugins/themes.
  *
- * 约定：所有面向内容的插件都通过 model 参数（GET/POST/JSON 均可）选择模型；
- * 未传或传空时回到默认 article，保证旧接口与旧调用不受影响。
+ * Convention: all content-oriented plugins select the model via the model parameter (GET/POST/JSON all accepted);
+ * when absent or empty it falls back to the default article, so old interfaces and calls are unaffected.
  */
 class ContentModel
 {
     public const DEFAULT_KEY = ModelService::DEFAULT_KEY;
 
-    /** 可用模型列表，供插件后台下拉框直接使用。 */
+    /** List of available models, ready for plugin admin dropdowns. */
     public static function options(bool $onlyEnabled = true): array
     {
         $rows = $onlyEnabled ? ModelService::enabled() : ModelService::all();
@@ -32,7 +32,7 @@ class ContentModel
         }, $rows);
     }
 
-    /** 校验并返回模型 key；非法或已停用的模型回退到默认模型。 */
+    /** Validate and return the model key; invalid or disabled models fall back to the default model. */
     public static function key($value = null, bool $strict = false): string
     {
         $key = trim((string) $value);
@@ -49,13 +49,13 @@ class ContentModel
         return (string) $model['key'];
     }
 
-    /** 从请求中取模型；兼容 model / model_key / 路由参数。 */
+    /** Get the model from the request; compatible with model / model_key / route params. */
     public static function fromRequest(Request $request, string $name = 'model'): string
     {
         return self::key(self::rawFromRequest($request, $name));
     }
 
-    /** 取请求中的原始模型值，不做回退。 */
+    /** Get the raw model value from the request without fallback. */
     public static function rawFromRequest(Request $request, string $name = 'model')
     {
         $value = $request->get($name);
@@ -77,7 +77,7 @@ class ContentModel
         return $value;
     }
 
-    /** 从请求中取模型，非法时抛出，适合写操作。 */
+    /** Get the model from the request, throwing when invalid; suitable for write operations. */
     public static function requireFromRequest(Request $request, string $name = 'model'): string
     {
         $value = self::rawFromRequest($request, $name);
@@ -122,7 +122,7 @@ class ContentModel
         return ModelService::categoryTable(self::key($key));
     }
 
-    /** 按内容表反查模型 key，筛选/钩子类插件可以用它拿到当前列表的模型。 */
+    /** Look up the model key from the content table; filter/hook plugins can use it to get the current list model. */
     public static function keyForTable(string $table): string
     {
         $key = ModelService::keyForContentTable($table);
@@ -135,7 +135,7 @@ class ContentModel
         return (string) ($model['name'] ?? '文章');
     }
 
-    /** 后台下拉选项：key => 名称。 */
+    /** Admin dropdown options: key => label. */
     public static function selectOptions(bool $onlyEnabled = true): array
     {
         $options = [];

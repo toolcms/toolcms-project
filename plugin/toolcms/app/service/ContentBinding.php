@@ -3,20 +3,20 @@
 namespace plugin\toolcms\app\service;
 
 /**
- * 内容级主题 / 域名绑定
+ * Content-level theme / domain binding.
  *
- * - theme：模板名（当前主题内的 list-special.php / article-special.php 等），
- *          也可以直接填已安装主题目录名，整页切换到该主题。
- * - domain：内容对外域名或完整 URL。只影响该内容的链接与 canonical，
- *           不改变实际路由，原路径仍可访问，避免域名未解析时内容打不开。
+ * - theme: template name (list-special.php / article-special.php etc. within the current theme),
+ *          or directly an installed theme directory name to switch the whole page to that theme.
+ * - domain: the content's public domain or full URL. Affects only this content's links and canonical,
+ *           not the actual routing; the original path stays accessible, so content remains reachable before the domain resolves.
  */
 class ContentBinding
 {
     /**
-     * 规范化模板 / 主题名
+     * Normalize a template / theme name.
      *
-     * 保存时去掉 .php 后缀和多余斜杠；包含 .. 等越界片段直接丢弃，
-     * 前台选择模板时还会按真实文件是否存在做二次校验。
+     * On save, strip the .php suffix and redundant slashes; any traversal segment such as .. is discarded outright,
+     * and when the front end selects a template it performs a second check against the real file's existence.
      */
     public static function theme($value): string
     {
@@ -37,11 +37,11 @@ class ContentBinding
     }
 
     /**
-     * 规范化绑定域名
+     * Normalize a bound domain.
      *
-     * 允许：example.com、www.example.com、example.com/sub、//example.com、
-     *      https://example.com、https://example.com/landing、/local-path
-     * 不允许 javascript:、data: 等非 HTTP 协议与空白字符。
+     * Allowed: example.com, www.example.com, example.com/sub, //example.com,
+     *      https://example.com, https://example.com/landing, /local-path
+     * Not allowed: non-HTTP schemes such as javascript: and data:, and whitespace characters.
      */
     public static function domain($value): string
     {
@@ -62,7 +62,7 @@ class ContentBinding
     }
 
     /**
-     * 是否有绑定域名
+     * Whether a domain is bound.
      */
     public static function hasDomain($value): bool
     {
@@ -70,10 +70,10 @@ class ContentBinding
     }
 
     /**
-     * 取绑定域名的站点根地址（scheme://host[:port]）
+     * Get the site root URL of the bound domain (scheme://host[:port]).
      *
-     * 用于栏目域名向子文章继承：栏目自己可以绑定到某个完整 URL，
-     * 但文章仍需各自不同的路径，只继承域名，不继承栏目 URL 的路径。
+     * Used for inheriting a category domain onto child articles: a category itself may bind to a full URL,
+     * but articles still need distinct paths, so only the domain is inherited, not the path of the category URL.
      */
     public static function origin($domain): string
     {
@@ -98,11 +98,11 @@ class ContentBinding
     }
 
     /**
-     * 把站内路径拼到内容绑定的域名 / URL 上
+     * Prepend the content-bound domain / URL to an in-site path.
      *
-     * @param string $domain 后台填写的域名或 URL
-     * @param string $path 已按站点设置生成好的站内路径（可含 /app/toolcms）
-     * @return string 绑定为空时原样返回站内路径
+     * @param string $domain Domain or URL entered in the admin.
+     * @param string $path In-site path already generated from site settings (may contain /app/toolcms).
+     * @return string Returns the in-site path unchanged when the binding is empty.
      */
     public static function url($domain, string $path): string
     {
@@ -116,7 +116,7 @@ class ContentBinding
             $domain = $scheme . ':' . $domain;
         } elseif (!preg_match('#^https?://#i', $domain)) {
             if (strpos($domain, '/') === 0) {
-                // 纯路径：视为该内容的固定前台路径
+                // Pure path: treated as the fixed front-end path of this content.
                 return $domain;
             }
             $domain = $scheme . '://' . ltrim($domain, '/');
@@ -136,17 +136,17 @@ class ContentBinding
         $query = isset($parts['query']) && $parts['query'] !== '' ? '?' . $parts['query'] : '';
         $fragment = isset($parts['fragment']) && $parts['fragment'] !== '' ? '#' . $parts['fragment'] : '';
 
-        // 只填域名（或域名+斜杠）时，保留内容原本的站内路径
+        // When only a domain (or domain plus slash) is filled in, keep the content's original in-site path.
         if ($boundPath === '' || $boundPath === '/') {
             return $base . '/' . ltrim($path, '/') . $query . $fragment;
         }
 
-        // 填了完整 URL 路径时，按用户填写的地址作为该内容的固定外部地址
+        // When a full URL path is filled in, use the entered address as the fixed external URL of this content.
         return $base . $boundPath . $query . $fragment;
     }
 
     /**
-     * 当前请求协议；命令行与后台脚本回退到 http
+     * Current request scheme; CLI and admin scripts fall back to http.
      */
     public static function scheme(): string
     {

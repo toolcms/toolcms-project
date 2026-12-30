@@ -8,12 +8,12 @@ use Webman\Http\Response;
 use Webman\MiddlewareInterface;
 
 /**
- * 本地应用前台守卫。
+ * Local-app front-end guard.
  *
- * 兄弟应用的前台路由在启动时统一注册，但应用可能尚未安装或已被停用，
- * 所以每个应用的前台路由组都要挂上本中间件，请求时再判断启停状态。
+ * Sibling apps' front-end routes are registered uniformly at startup, but an app may not be installed or may have been disabled,
+ * so every app's front-end route group mounts this middleware and checks enable/disable status at request time.
  *
- * 用法：Route::group('/zidian', ...)->middleware(new LocalAppFrontGuard('tool_guoxue'));
+ * Usage: Route::group('/zidian', ...)->middleware(new LocalAppFrontGuard('tool_guoxue'));
  */
 class LocalAppFrontGuard implements MiddlewareInterface
 {

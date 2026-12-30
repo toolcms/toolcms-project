@@ -5,13 +5,13 @@ namespace plugin\toolcms\app\model;
 use support\Model;
 
 /**
- * 字段值
+ * Field value
  *
  * @property int $id
  * @property int $field_id
  * @property string $object
  * @property int $object_id
- * @property string|null $value 字段值，多值/多列以 JSON 存储
+ * @property string|null $value Field value; multi-value/multi-column stored as JSON
  * @property string|null $updated_at
  */
 class FieldValue extends Model
@@ -32,7 +32,7 @@ class FieldValue extends Model
     protected $primaryKey = 'id';
 
     /**
-     * 表里只有 updated_at，没有 created_at
+     * The table only has updated_at, no created_at
      * @var bool
      */
     public $timestamps = false;

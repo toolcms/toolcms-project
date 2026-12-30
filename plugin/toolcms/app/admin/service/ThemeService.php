@@ -8,40 +8,40 @@ use plugin\toolcms\app\service\Hook;
 use plugin\toolcms\app\service\SmartyTemplate;
 
 /**
- * 前台主题服务
+ * Front-end theme service.
  *
- * 主题目录：plugin/toolcms/themes/{主题名}/
- *   theme.php            主题元信息（name/description/author/version/engine）
- *   layout.blade.php     页面骨架（Blade 主题）
- *   layout.php           页面骨架（Smarty 语法主题，theme.php 里 engine => smarty）
- *   index/detail.blade.php  文章详情（Blade）
- *   index/list.blade.php    列表页（Blade）
- *   index/detail.php / index/list.php  同上，Smarty 语法主题用
- *   components/comment.blade.php 评论组件
+ * Theme directory: plugin/toolcms/themes/{theme name}/
+ *   theme.php            Theme metadata (name/description/author/version/engine)
+ *   layout.blade.php     Page skeleton (Blade themes)
+ *   layout.php           Page skeleton (Smarty-syntax themes, engine => smarty in theme.php)
+ *   index/detail.blade.php  Article detail (Blade)
+ *   index/list.blade.php    List page (Blade)
+ *   index/detail.php / index/list.php  Same as above, used by Smarty-syntax themes
+ *   components/comment.blade.php Comment component
  *
- * 主题静态资源：plugin/toolcms/public/themes/{主题名}/static/
- *   对应 URL /app/toolcms/themes/{主题名}/static/；复制主题时与模板一起同步。
+ * Theme static assets: plugin/toolcms/public/themes/{theme name}/static/
+ *   Correspond to URL /app/toolcms/themes/{theme name}/static/; synced with templates when copying a theme.
  *
- * 控制器统一调用 render()，由主题的 engine 决定走 view() 还是 SmartyTemplate 编译；
- * 同一主题只能用一种语法，另一套模板文件不会被读取。
+ * Controllers uniformly call render(), and the theme's engine decides whether to use view() or the SmartyTemplate compiler;
+ * one theme can use only one syntax, and the other set of template files is never read.
  *
- * 主题目录不在 app/view 下，因此模板名需要以 / 开头的绝对路径渲染：
+ * Theme directories are not under app/view, so template names must be rendered as absolute paths starting with /:
  *   view('/' . ThemeService::base() . '/index/detail', ['themeBase' => ThemeService::base(), ...])
- * 模板内 @extends($themeBase . '/layout')、@include($themeBase . '/components/comment')。
+ * In templates: @extends($themeBase . '/layout'), @include($themeBase . '/components/comment').
  *
- * 当前启用主题写在 config/themes.json，每次渲染读取，
- * 切换后前台立即生效，不需要 restart。
+ * The currently enabled theme is written to config/themes.json and read on every render;
+ * switching takes effect on the front end immediately without a restart.
  */
 class ThemeService
 {
     /**
-     * 兜底主题
+     * Fallback theme.
      */
     public const DEFAULT_THEME = 'default';
 
     /**
-     * 当前主题缓存：常驻内存下 template 渲染一次要读好几次 themes.json，
-     * 用文件 mtime 做失效判断，后台切换主题（写文件）后自动重读
+     * Current theme cache: under the resident memory, rendering a template reads themes.json several times;
+     * use file mtime for invalidation, and re-read automatically after the admin switches theme (file write).
      * @var string|null
      */
     protected static ?string $activeCache = null;
@@ -52,7 +52,7 @@ class ThemeService
     protected static int $activeCacheMtime = -1;
 
     /**
-     * 主题根目录
+     * Theme root directory.
      * @param string $name
      * @return string
      */
@@ -63,8 +63,8 @@ class ThemeService
     }
 
     /**
-     * 主题公开静态资源根目录
-     * 对应前台 URL /app/toolcms/themes/{主题名}/
+     * Root directory of theme public static assets.
+     * Corresponds to the front-end URL /app/toolcms/themes/{theme name}/.
      * @param string $name
      * @return string
      */
@@ -75,8 +75,8 @@ class ThemeService
     }
 
     /**
-     * 已安装主题清单
-     * @return array [主题目录名 => 元信息]
+     * Installed theme list.
+     * @return array [theme directory name => metadata]
      */
     public static function themes(): array
     {
@@ -98,7 +98,7 @@ class ThemeService
     }
 
     /**
-     * 主题元信息
+     * Theme metadata.
      * @param string $name
      * @return array
      */
@@ -122,7 +122,7 @@ class ThemeService
     }
 
     /**
-     * 主题是否可用（Blade 主题看 layout，平铺的 Smarty 主题看 header + footer）
+     * Whether a theme is usable (Blade themes check layout; flat Smarty themes check header + footer).
      * @param string $name
      * @return bool
      */
@@ -135,15 +135,15 @@ class ThemeService
         if (!is_dir($path)) {
             return false;
         }
-        // 两种合法结构：带 layout 的骨架式主题；或模板全部平铺、用 {include file="header"}/{include file="footer"} 组合
+        // Two valid structures: a skeleton theme with layout; or a fully flat template set combined with {include file="header"}/{include file="footer"}.
         return is_file($path . '/layout.blade.php')
             || is_file($path . '/layout.php')
             || (is_file($path . '/theme.php') && is_file($path . '/header.php') && is_file($path . '/footer.php'));
     }
 
     /**
-     * 模板引擎：theme.php 里写 'engine' => 'smarty' 声明 Smarty 语法主题，缺省为 blade
-     * 旧值 'cms' 继续识别，避免已有主题升级后失效
+     * Template engine: set 'engine' => 'smarty' in theme.php to declare a Smarty-syntax theme; defaults to blade.
+     * The legacy value 'cms' is still recognized so existing themes keep working after upgrade.
      * @param string|null $theme
      * @return string blade | smarty
      */
@@ -155,9 +155,9 @@ class ThemeService
     }
 
     /**
-     * 主题里是否存在某个模板（Blade 与 Smarty 两种命名都认）
-     * 用于控制器判断：主题自带独立页面（搜索页/作者页/标签云/404）就渲染它，没有就回退到列表或默认行为。
-     * @param string $path 相对主题根目录的模板名，如 index/search
+     * Whether a template exists in the theme (both Blade and Smarty naming are recognized).
+     * Used by controllers to decide: if the theme ships its own page (search/author/tag cloud/404), render it; otherwise fall back to the list or default behavior.
+     * @param string $path Template name relative to the theme root, e.g. index/search
      * @param string|null $theme
      * @return bool
      */
@@ -174,7 +174,7 @@ class ThemeService
             if (is_file($dir . '/' . $rel . '.php')) {
                 return true;
             }
-            // 平铺模板：主题根目录存在同名文件（list.php / detail.php / 404.php ...）
+            // Flat templates: a file with the same name exists in the theme root (list.php / detail.php / 404.php ...).
             $flat = basename($rel);
             return $flat !== $rel && is_file($dir . '/' . $flat . '.php');
         }
@@ -187,19 +187,19 @@ class ThemeService
     }
 
     /**
-     * 按内容的 theme 字段选择模板与主题
+     * Choose template and theme by the content's theme field.
      *
-     * - 留空：当前启用主题 + 默认模板
-     * - 填已安装主题目录名：整页切换到该主题，默认模板不变
-     * - 其他值：在当前主题内找模板，不带目录时补 index/ 前缀，
-     *   同时兼容平铺模板（list-special.php / article-special.php）
+     * - Empty: current enabled theme + default template.
+     * - An installed theme directory name: switch the whole page to that theme, default template unchanged.
+     * - Other values: find the template within the current theme; without a directory, prepend the index/ prefix;
+     *   flat templates are also supported (list-special.php / article-special.php).
      *
-     * 找不到模板时回退到默认模板，避免内容因填错模板名打不开。
+     * Fall back to the default template when not found, so content does not fail to open due to a wrong template name.
      *
-     * @param string $defaultPath 默认模板，如 index/list
-     * @param string|null $field 内容 theme 字段
-     * @param string|null $baseTheme 当前启用主题，null 时自动读取
-     * @return array{0:string,1:string} [主题名, 模板路径]
+     * @param string $defaultPath Default template, e.g. index/list
+     * @param string|null $field Content theme field.
+     * @param string|null $baseTheme Currently enabled theme; read automatically when null.
+     * @return array{0:string,1:string} [theme name, template path]
      */
     public static function resolveContentTemplate(string $defaultPath, $field, ?string $baseTheme = null): array
     {
@@ -215,10 +215,10 @@ class ThemeService
             return [$baseTheme, $defaultPath];
         }
 
-        // 直接填主题目录名：整个页面换主题，模板名沿用默认
+        // Fill in the theme directory name directly: the whole page switches theme while template names keep the defaults.
         if (self::exists($field)) {
             if (self::has($defaultPath, $field)) {
-                // Blade 主题若只有根目录平铺模板，渲染时改用文件名
+                // When a Blade theme has only flat templates in the root directory, use the file name at render time.
                 if (self::engine($field) !== 'smarty'
                     && !is_file(self::themePath($field) . '/' . $defaultPath . '.blade.php')
                     && is_file(self::themePath($field) . '/' . basename($defaultPath) . '.blade.php')) {
@@ -229,7 +229,7 @@ class ThemeService
             return [$baseTheme, $defaultPath];
         }
 
-        // 当前主题内的模板名
+        // Template names within the current theme.
         $rel = $field;
         $prefix = 'plugin/toolcms/themes/' . $baseTheme . '/';
         if (strpos($rel, $prefix) === 0) {
@@ -244,7 +244,7 @@ class ThemeService
         }
         foreach ($candidates as $candidate) {
             if (self::has($candidate, $baseTheme)) {
-                // Blade 没有平铺模板回退，命中根目录同名文件时改用文件名本身
+                // Blade has no flat-template fallback; when a same-named file in the root directory is hit, use the file name itself.
                 if (self::engine($baseTheme) !== 'smarty'
                     && !is_file(self::themePath($baseTheme) . '/' . $candidate . '.blade.php')
                     && is_file(self::themePath($baseTheme) . '/' . basename($candidate) . '.blade.php')) {
@@ -257,10 +257,10 @@ class ThemeService
     }
 
     /**
-     * 渲染前台模板，按主题引擎自动选 Blade 或 Smarty 语法编译器
-     * 输出前会经过 toolcms.front.output 钩子，插件可以在这里注入 meta/脚本/统计代码
-     * @param string $path 相对主题根目录的模板名，如 index/list
-     * @param array $data 模板变量
+     * Render a front-end template, automatically choosing the Blade or Smarty compiler by theme engine.
+     * Before output it passes through the toolcms.front.output hook, where plugins can inject meta/scripts/statistics code.
+     * @param string $path Template name relative to the theme root, e.g. index/list
+     * @param array $data Template variables
      * @param string|null $theme
      * @return \support\Response
      */
@@ -268,8 +268,8 @@ class ThemeService
     {
         $theme = $theme === null ? self::active() : $theme;
         if (self::engine($theme) === 'smarty') {
-            // 统一的可选变量：不同页面只提供各自数据，模板里共享 header/footer
-            // 会把 $article/$page/$category/$tag 等写成统一 SEO 兜底，这里先给 null，避免未定义变量
+            // Unified optional variables: each page provides only its own data while templates share the header/footer.
+            // It writes unified SEO fallbacks for $article/$page/$category/$tag etc.; give null first to avoid undefined-variable errors.
             $data += [
                 'article' => null,
                 'page' => null,
@@ -292,7 +292,7 @@ class ThemeService
                 'isHome' => false,
             ];
             $data['site'] = $data['site'] ?? self::info($theme);
-            // 全局字段（后台「字段管理」→「全局字段」）挂到 $site.fields，模板统一从 $site 读取
+            // Global fields (Admin "Field Management" -> "Global Fields") are attached to $site.fields; templates read them uniformly from $site.
             try {
                 $globalFields = FieldService::values('global', 0);
             } catch (\Throwable $e) {
@@ -309,7 +309,7 @@ class ThemeService
             $siteUrl = self::normalizeDomain($data['site']['domain']);
             $data['site']['site_url'] = $siteUrl;
 
-            // 已发布的单页，供导航/页脚等模板统一读取：$site.pages
+            // Published single pages, read uniformly by navigation/footer templates: $site.pages
             try {
                 $data['site']['pages'] = Page::where('status', 1)
                     ->orderBy('sort', 'desc')
@@ -328,7 +328,7 @@ class ThemeService
                 $data['site']['pages'] = [];
             }
 
-            // 当前请求的元信息：$site.canonical / $site.template / $site.path
+            // Metadata of the current request: $site.canonical / $site.template / $site.path
             $urlPath = '/' . ltrim((string)request()->path(), '/');
             $meta = is_array($data['site']['meta'] ?? null) ? $data['site']['meta'] : [];
             if (empty($meta['title'])) {
@@ -344,14 +344,14 @@ class ThemeService
                 ? $meta['path']
                 : $siteUrl . '/' . ltrim($meta['path'], '/');
             $data['site']['meta'] = $meta;
-            // 常用项平铺到 $site，模板直接写 {$site.canonical} / {$site.template} / {$site.path}
+            // Flatten common items into $site so templates can write {$site.canonical} / {$site.template} / {$site.path} directly.
             $data['site']['canonical'] = $meta['canonical'];
             $data['site']['path'] = $meta['path'];
             $data['site']['url'] = $meta['url'];
 
             $result = response(SmartyTemplate::render($theme, $path, $data));
         } else {
-            // Blade 主题同样注入全局字段与 canonical，模板可用 $site['fields']、$site['canonical']
+            // Blade themes also receive global fields and canonical; templates can use $site['fields'], $site['canonical'].
             $data['site'] = $data['site'] ?? self::info($theme);
             try {
                 $globalFields = FieldService::values('global', 0);
@@ -382,9 +382,9 @@ class ThemeService
     }
 
     /**
-     * 把全局字段映射成各主题长期沿用的 $site 键。
-     * 主题 theme.php 只保留主题元信息和版式配置，站点身份、SEO、联系方式统一由全局字段提供。
-     * 英文站优先取同名字段的 _en 版本。
+     * Map global fields to the $site keys long used by each theme.
+     * theme.php keeps only theme metadata and layout configuration; site identity, SEO and contact info are uniformly provided by global fields.
+     * For English sites, the _en version of the same-named field takes precedence.
      *
      * @param array $site
      * @param array $fields
@@ -431,8 +431,8 @@ class ThemeService
     }
 
     /**
-     * 站点根地址：优先后台全局字段 domain，没填则退回当前请求的协议+域名
-     * 支持填 example.com、www.example.com、//example.com、https://example.com 这几种写法
+     * Site root URL: prefer the admin global field domain; when empty, fall back to the current request scheme + host.
+     * Supports example.com, www.example.com, //example.com and https://example.com.
      * @param string $domain
      * @return string
      */
@@ -454,7 +454,7 @@ class ThemeService
     }
 
     /**
-     * 交给插件过滤前台 HTML（toolcms.front.output）
+     * Hand the front-end HTML to plugin filtering (toolcms.front.output).
      * @param \support\Response $result
      * @param string $path
      * @param array $data
@@ -463,7 +463,7 @@ class ThemeService
      */
     protected static function filterOutput($result, string $path, array $data, string $theme)
     {
-        // 打标：该响应已走过插件过滤，全局中间件 FrontOutputFilter 据此跳过，避免二次注入
+        // Marker: this response has already passed plugin filtering; the global middleware FrontOutputFilter skips it based on this to avoid duplicate injection.
         if (method_exists($result, 'withHeader')) {
             $result->withHeader('X-Toolcms-Rendered', '1');
         }
@@ -485,7 +485,7 @@ class ThemeService
     }
 
     /**
-     * 当前启用主题
+     * Currently enabled theme.
      * @return string
      */
     public static function active(): string
@@ -515,7 +515,7 @@ class ThemeService
     }
 
     /**
-     * 切换主题
+     * Switch theme.
      * @param string $name
      * @return bool
      */
@@ -536,9 +536,9 @@ class ThemeService
     }
 
     /**
-     * 复制主题：生成一份可编辑副本，默认不启用
-     * @param string $from 源主题目录名
-     * @param string $to 新主题目录名
+     * Copy a theme: generate an editable copy that is not enabled by default.
+     * @param string $from Source theme directory name.
+     * @param string $to New theme directory name.
      * @return array [bool $ok, string $msg]
      */
     public static function copy(string $from, string $to): array
@@ -561,7 +561,7 @@ class ThemeService
             return [false, '目录「' . $to . '」已存在，换个名字'];
         }
 
-        // 主题静态资源在 public/themes/{主题名}，复制主题时一起复制，保证副本可独立迁移
+        // Theme static assets live in public/themes/{theme name}; copy them together when duplicating a theme so the copy stays independently movable.
         $sourceAssets = self::publicThemePath($from);
         $targetAssets = self::publicThemePath($to);
         $hasAssets = is_dir($sourceAssets);
@@ -583,14 +583,14 @@ class ThemeService
             return [false, '复制静态资源失败，请检查 plugin/toolcms/public/themes 目录权限'];
         }
 
-        // 副本内的资源前缀 /app/toolcms/themes/{源主题}/ 改为新主题名
+        // Rewrite the asset prefix /app/toolcms/themes/{source theme}/ inside the copy to the new theme name.
         if (!self::rewriteThemePrefix($target, $from, $to)) {
             self::deleteDir($targetAssets);
             self::deleteDir($target);
             return [false, '复制完成但改写静态资源路径失败，请检查主题文件权限'];
         }
 
-        // 副本的显示名加「副本」后缀，列表里不会出现两个同名主题
+        // Append a "copy" suffix to the copy's display name so two same-named themes do not appear in the list.
         $label = trim((string)(self::info($from)['name'] ?? '')) ?: $from;
         $themeFile = $target . '/theme.php';
         if (is_file($themeFile)) {
@@ -616,8 +616,8 @@ class ThemeService
     }
 
     /**
-     * 删除主题：模板移入 themes/.trash，静态资源移入 themes/.trash-assets，可手工恢复
-     * default 与当前启用主题不允许删除
+     * Delete a theme: templates are moved to themes/.trash and static assets to themes/.trash-assets, and can be restored manually.
+     * The default theme and the currently enabled theme cannot be deleted.
      * @param string $name
      * @return array [bool $ok, string $msg]
      */
@@ -642,7 +642,7 @@ class ThemeService
             return [false, '回收目录已有同名快照，稍后再试'];
         }
 
-        // 同时处理 public/themes/{主题名}，避免删除模板后留下无主静态资源
+        // Also handle public/themes/{theme name} to avoid leaving orphaned static assets after templates are deleted.
         $sourceAssets = self::publicThemePath($name);
         $hasAssets = is_dir($sourceAssets);
         $assetsDest = '';
@@ -682,8 +682,8 @@ class ThemeService
     }
 
     /**
-     * 复制后的主题是否还引用 public/themes 下的静态资源
-     * 只看 php 模板，避免 README 里的路径示例造成误判
+     * Whether the copied theme still references static assets under public/themes.
+     * Only PHP templates are inspected to avoid false positives from path examples in README.
      * @param string $theme
      * @param string $assetTheme
      * @return bool
@@ -733,9 +733,9 @@ class ThemeService
     }
 
     /**
-     * 递归改写副本里的主题静态资源前缀
+     * Recursively rewrite theme asset prefixes inside a copy.
      * themes/{from}/ -> themes/{to}/
-     * @param string $dir 副本主题目录
+     * @param string $dir Copied theme directory.
      * @param string $from
      * @param string $to
      * @return bool
@@ -788,7 +788,7 @@ class ThemeService
     }
 
     /**
-     * 移动目录；跨盘或 rename 失败时退化为复制后删除
+     * Move a directory; across disks or when rename fails, fall back to copy then delete.
      * @param string $src
      * @param string $dst
      * @return bool
@@ -809,7 +809,7 @@ class ThemeService
     }
 
     /**
-     * 递归复制目录
+     * Recursively copy a directory.
      * @param string $src
      * @param string $dst
      * @return bool
@@ -841,7 +841,7 @@ class ThemeService
     }
 
     /**
-     * 递归删除目录（仅用于复制失败后的清理）
+     * Recursively delete a directory (only used for cleanup after a failed copy).
      * @param string $dir
      * @return bool
      */
@@ -869,7 +869,7 @@ class ThemeService
     }
 
     /**
-     * 主题设置文件
+     * Theme settings file.
      * @return string
      */
     public static function settingFile(): string
@@ -878,7 +878,7 @@ class ThemeService
     }
 
     /**
-     * 模板基准路径（相对项目根目录），供 view() 与模板内 @extends / @include 使用
+     * Base path for templates (relative to the project root), used by view() and by @extends / @include inside templates.
      * @param string|null $theme
      * @return string
      */
@@ -888,8 +888,8 @@ class ThemeService
     }
 
     /**
-     * 页面模板名，渲染时需在前面补 / 作为绝对路径
-     * @param string $path 如 index/list
+     * Page template name; a leading / must be prepended at render time to make it an absolute path.
+     * @param string $path e.g. index/list
      * @param string|null $theme
      * @return string
      */

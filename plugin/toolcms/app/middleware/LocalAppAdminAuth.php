@@ -10,10 +10,10 @@ use Webman\Http\Response;
 use Webman\MiddlewareInterface;
 
 /**
- * 本地应用后台鉴权。
+ * Local-app admin authentication.
  *
- * 只拦截 /app/{app}/admin 下的兄弟应用，不碰 /app/toolcms/admin。
- * 应用未安装或已停用时直接 404，避免“停用了但路由仍可访问”。
+ * Only intercepts sibling apps under /app/{app}/admin and does not touch /app/toolcms/admin.
+ * Returns 404 directly when an app is not installed or disabled, avoiding "disabled but routes still accessible".
  */
 class LocalAppAdminAuth implements MiddlewareInterface
 {

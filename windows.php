@@ -22,14 +22,17 @@ if (class_exists('Dotenv\Dotenv') && file_exists(base_path() . '/.env')) {
 
 /*
 |--------------------------------------------------------------------------
-| 单实例：再次运行 windows.php 视为「重启」
+| Single instance: running windows.php again is treated as a "restart"
 |--------------------------------------------------------------------------
-| Webman 在 Windows 下是一棵进程树（windows.php → start.php → start_webman.php → worker）。
-| 之前直接再运行一次 windows.php 会变成两棵树并存：旧 worker 仍占着 8787，新代码根本接不到
-| 请求，后台改完「主应用」「插件开关」看起来就永远不生效。
-| 这里记住上一棵树的 supervisor PID，启动前先把它整棵树结束掉，再拉起新的一棵。
-| 注意只能逐个 taskkill /F /PID，不能用 /T：从后台「重启 Webman」触发时，本进程是旧树的孙进程，
-| /T 会把正在启动的自己一起带走。
+| On Windows, Webman runs as a process tree (windows.php -> start.php -> start_webman.php -> worker).
+| Previously, running windows.php again spawned two coexisting trees: the old worker kept holding
+| port 8787, so the new code never received requests and changes made in the admin panel
+| ("main app" / "plugin switches") appeared to never take effect.
+| Here we remember the supervisor PID of the previous tree, terminate that whole tree before
+| starting, and then launch a fresh one.
+| Note: kill processes one by one with taskkill /F /PID; do NOT use /T. When triggered from the
+| admin "Restart Webman" action, this process is a grandchild of the old tree, and /T would also
+| kill the very process that is starting up.
 */
 if (DIRECTORY_SEPARATOR === '\\' && PHP_SAPI === 'cli') {
     $supervisorPidFile = __DIR__ . DIRECTORY_SEPARATOR . 'runtime/windows/supervisor.pid';
@@ -37,7 +40,7 @@ if (DIRECTORY_SEPARATOR === '\\' && PHP_SAPI === 'cli') {
         @mkdir(dirname($supervisorPidFile), 0777, true);
     }
 
-    // 一次拿到全部 php 进程的 父子关系 + 命令行
+    // Fetch parent/child relationships and command lines of all php processes in one pass
     $psList = <<<'PS'
 powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='php.exe'\" | ForEach-Object { '' + $_.ProcessId + ':' + $_.ParentProcessId + ':' + $_.CommandLine }"
 PS;
@@ -51,7 +54,7 @@ PS;
         $rows[(int)$rowPid] = ['ppid' => (int)$rowPpid, 'cmd' => $rowCmd];
     }
 
-    // 认领旧树：优先用 pidfile，缺失时按「子进程命令行含本项目目录」判断，不会波及其他 webman 项目
+    // Claim the old tree: prefer the pidfile; if missing, match by "a child command line contains this project directory", so other webman projects are not affected
     $supervisors = [];
     $previousPid = is_file($supervisorPidFile) ? (int)trim((string)file_get_contents($supervisorPidFile)) : 0;
     if ($previousPid > 0 && isset($rows[$previousPid]) && stripos($rows[$previousPid]['cmd'], 'windows.php') !== false) {
@@ -92,8 +95,9 @@ PS;
     }
 
     if ($targets) {
-        // 等旧实例彻底退场：进程没了、监听端口也释放了，再起新的一棵。
-        // 否则新旧监听套接字会在 8787 上打架，浏览器连上去就是「打不开 / 一直转圈」。
+        // Wait until the old instance fully exits: its processes are gone and the listening port is
+        // released, then start the new tree. Otherwise the old and new listening sockets fight over
+        // 8787, and the browser shows "can't connect / keeps spinning".
         $listenPort = 8787;
         $serverConfigFile = __DIR__ . DIRECTORY_SEPARATOR . 'config/server.php';
         if (is_file($serverConfigFile)) {

@@ -11,7 +11,7 @@ class CommentController
 {
 
     /**
-     * 获取评论列表
+     * Get the comment list.
      */
     public function getList(Request $request): Response
     {
@@ -40,7 +40,7 @@ class CommentController
     }
     
     /**
-     * 添加评论
+     * Add a comment.
      */
     public function add(Request $request): Response
     {
@@ -57,14 +57,14 @@ class CommentController
         
         $comment = Comment::create($data);
 
-        // 插件钩子：评论提交后（可用于审核通知、敏感词记录、统计）
+        // Plugin hook: after a comment is submitted (useful for moderation notifications, sensitive-word logging and statistics).
         Hook::listen('toolcms.front.comment.created', $comment, $request);
 
         return json(['code' => 0, 'msg' => '评论添加成功，审核成功就会显示！']);
     }
     
     /**
-     * 回复评论
+     * Reply to a comment.
      */
     public function reply(Request $request): Response
     {
@@ -82,14 +82,14 @@ class CommentController
         
         $comment = Comment::create($data);
 
-        // 插件钩子：回复提交后
+        // Plugin hook: after a reply is submitted.
         Hook::listen('toolcms.front.comment.created', $comment, $request);
 
         return json(['code' => 0, 'msg' => '回复成功']);
     }
     
     /**
-     * 删除评论
+     * Delete a comment.
      */
     public function delete(Request $request, int $id): Response
     {
@@ -98,7 +98,7 @@ class CommentController
             return json(['code' => 1, 'msg' => '评论不存在']);
         }
         
-        // 删除子评论
+        // Delete child comments.
         Comment::where('parent_id', $id)->delete();
         $comment->delete();
         

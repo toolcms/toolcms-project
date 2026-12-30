@@ -8,10 +8,10 @@ use support\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * 通用内容记录。
+ * Generic content record.
  *
- * 每个模型使用独立的表，因此内容 ID 可以各自从 1 开始。
- * 模型上下文由表名反查，不依赖请求级全局状态，避免 Webman 常驻进程串请求。
+ * Each model uses an independent table, so content IDs can each start from 1.
+ * The model context is reverse-resolved from the table name and does not depend on request-level global state, avoiding cross-request leakage in the long-running Webman process.
  */
 class ContentRecord extends Model
 {
@@ -74,8 +74,8 @@ class ContentRecord extends Model
     }
 
     /**
-     * 内容前台链接：/{分类前缀}/{分类别名}/{内容别名}{后缀}
-     * 分类 slug 已全局唯一，因此 URL 不需要模型前缀。
+     * Front-end content URL: /{categoryPrefix}/{categoryAlias}/{contentAlias}{suffix}
+     * Category slugs are globally unique, so the URL needs no model prefix.
      */
     public function link(): string
     {

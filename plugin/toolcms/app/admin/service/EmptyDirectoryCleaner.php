@@ -3,16 +3,16 @@
 namespace plugin\toolcms\app\admin\service;
 
 /**
- * 清理目录下的空文件夹。
+ * Clean empty folders under a directory.
  *
- * 只删除不含任何文件的目录；有文件的目录、软链接和根目录本身都会保留。
+ * Only directories containing no files are deleted; directories with files, symlinks and the root itself are kept.
  */
 class EmptyDirectoryCleaner
 {
     /**
-     * @param string $root 要清理的根目录，根目录本身不会被删除
-     * @param string[] $preserve 需要保留的相对目录，例如 ['upload']
-     * @return int 删除的空目录数量
+     * @param string $root Root directory to clean; the root itself is never deleted.
+     * @param string[] $preserve Relative directories to keep, e.g. ['upload'].
+     * @return int Number of empty directories deleted.
      */
     public static function clean(string $root, array $preserve = []): int
     {

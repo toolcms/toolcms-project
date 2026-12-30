@@ -6,10 +6,10 @@ use support\Db;
 use Throwable;
 
 /**
- * TOOLCMS 独立安装生命周期。
+ * TOOLCMS standalone installation lifecycle.
  *
- * 后台菜单由 TOOLCMS 自己维护：固定项在 config/admin_menu.php，
- * 带设置页的已启用插件由 AdminMenu 动态生成「插件配置」。
+ * The admin menu is maintained by TOOLCMS itself: fixed items live in config/admin_menu.php,
+ * and enabled plugins with settings pages have their "Plugin Settings" group generated dynamically by AdminMenu.
  */
 class Install
 {

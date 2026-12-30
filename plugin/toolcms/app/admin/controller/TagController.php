@@ -10,7 +10,7 @@ use support\Response;
 class TagController 
 {
     /**
-     * 标签列表页
+     * Tag list page.
      * @param Request $request
      * @return Response
      */
@@ -26,7 +26,7 @@ class TagController
     }
     
     /**
-     * 获取标签列表数据
+     * Get tag list data.
      * @param Request $request
      * @return Response
      */
@@ -45,7 +45,7 @@ class TagController
         $count = $query->count();
         $list = $query->offset(($page - 1) * $limit)->limit($limit)->get();
         
-        // 添加跨模型内容计数
+        // Add cross-model content counts.
         Tag::applyContentCounts($list);
         foreach ($list as $tag) {
             $tag->article_count = (int) ($tag->articles_count ?? 0);
@@ -57,7 +57,7 @@ class TagController
     }
     
     /**
-     * 添加标签页面
+     * Add-tag page.
      * @param Request $request
      * @return Response
      */
@@ -70,7 +70,7 @@ class TagController
     }
     
     /**
-     * 编辑标签页
+     * Edit-tag page.
      * @param Request $request
      * @param int $id
      * @return Response
@@ -90,7 +90,7 @@ class TagController
     }
     
     /**
-     * 保存标签
+     * Save a tag.
      * @param Request $request
      * @return Response
      */
@@ -108,7 +108,7 @@ class TagController
             $data = FieldService::applyDefaults('tag', $data, 0);
         }
 
-        // 如果没有填写别名，先生成基础拼音别名；唯一校验通过后再决定是否追加后缀
+        // If no slug is filled in, first generate the base pinyin slug; only after the uniqueness check passes decide whether to append a suffix.
         $autoSlug = empty($data['slug']);
         if ($autoSlug) {
             $data['slug'] = $this->generateSlug($data['name'], (int)$id, false);
@@ -163,7 +163,7 @@ class TagController
     }
     
     /**
-     * 更新标签
+     * Update a tag.
      * @param Request $request
      * @param int $id
      * @return Response
@@ -181,7 +181,7 @@ class TagController
             return json(['code' => 1, 'msg' => '标签不存在']);
         }
         
-        // 如果没有填写别名，先生成基础拼音别名；唯一校验通过后再决定是否追加后缀
+        // If no slug is filled in, first generate the base pinyin slug; only after the uniqueness check passes decide whether to append a suffix.
         $autoSlug = empty($data['slug']);
         if ($autoSlug) {
             $data['slug'] = $this->generateSlug($data['name'], (int)$id, false);
@@ -215,7 +215,7 @@ class TagController
     }
     
     /**
-     * 更改标签状态
+     * Change tag status.
      * @param Request $request
      * @return Response
      */
@@ -240,7 +240,7 @@ class TagController
     }
     
     /**
-     * 更改标签状态
+     * Change tag status.
      * @param Request $request
      * @return Response
      */
@@ -250,7 +250,7 @@ class TagController
     }
     
     /**
-     * 删除（支持单个和批量）
+     * Delete (supports single and bulk).
      * @param Request $request
      * @return Response
      */
@@ -261,7 +261,7 @@ class TagController
             return json(['code' => 1, 'msg' => '参数错误']);
         }
         $idsArr = is_array($ids) ? $ids : explode(',', $ids);
-        // 检查是否有关联文章
+        // Check whether articles are associated.
         $usedTags = Tag::whereIn('id', $idsArr)
             ->whereHas('articles')
             ->pluck('name')
@@ -274,7 +274,7 @@ class TagController
         }
         $count = Tag::whereIn('id', $idsArr)->delete();
 
-        // 清理字段值
+        // Clean field values.
         foreach (array_map('intval', $idsArr) as $delId) {
             FieldService::purge('tag', $delId);
         }
@@ -283,7 +283,7 @@ class TagController
     }
     
     /**
-     * 批量删除标签
+     * Bulk-delete tags.
      * @param Request $request
      * @return Response
      */
@@ -295,7 +295,7 @@ class TagController
             return json(['code' => 1, 'msg' => '参数错误']);
         }
         
-        // 检查是否有标签已被关联
+        // Check whether any tag is already associated.
         $usedTags = Tag::whereIn('id', $ids)
             ->whereHas('articles')
             ->pluck('name')
@@ -310,7 +310,7 @@ class TagController
         
         Tag::whereIn('id', $ids)->delete();
 
-        // 清理字段值
+        // Clean field values.
         foreach (array_map('intval', $ids) as $delId) {
             FieldService::purge('tag', $delId);
         }
@@ -319,7 +319,7 @@ class TagController
     }
     
     /**
-     * 根据名称生成标签拼音别名
+     * Generate a pinyin slug for a tag from its name.
      * @param string $name
      * @param int $ignoreId
      * @return string

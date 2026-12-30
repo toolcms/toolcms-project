@@ -6,66 +6,66 @@ use support\Log;
 use Throwable;
 
 /**
- * TOOLCMS 插件钩子总线
+ * TOOLCMS plugin hook bus.
  *
- * 只服务 TOOLCMS 自己的插件体系（plugin/toolcms/plugins），不注册到 Webman 全局事件，
- * 因此这里的监听只对 TOOLCMS 前台/后台有效，不会影响同站点里的其它插件。
+ * Serves only TOOLCMS's own plugin system (plugin/toolcms/plugins) and is not registered with Webman global events,
+ * so listeners here apply only to the TOOLCMS front end/admin and cannot affect other plugins on the same site.
  *
- * 核心在固定位置触发：
- *   Hook::listen('toolcms.admin.article.saved', $article, false);   // 动作，无返回值
- *   $data = Hook::filter('toolcms.front.list.data', $data);          // 过滤器，返回值替换原值
+ * The core fires at fixed points:
+ *   Hook::listen('toolcms.admin.article.saved', $article, false);   // action, no return value
+ *   $data = Hook::filter('toolcms.front.list.data', $data);          // filter, the return value replaces the original
  *
- * 插件注册：
+ * Plugin registration:
  *   Hook::add('toolcms.front.output', [Plugin::class, 'output'], 20);
- *   // 或在 plugin.php 里声明 'hooks' => ['toolcms.front.output' => [Plugin::class, 'output']]
+ *   // or declare 'hooks' => ['toolcms.front.output' => [Plugin::class, 'output']] in plugin.php
  *
- * 加载时机：每次触发钩子时检查 config/plugins.json 的 mtime，
- * 变更后自动重载全部插件钩子，启用/停用插件不需要重启 webman。
- * 插件抛出的异常会被吞掉并写日志，不允许一个插件把整个前台打成 500。
+ * Loading timing: the mtime of config/plugins.json is checked every time a hook fires;
+ * after a change all plugin hooks reload automatically, so enabling/disabling plugins does not require a webman restart.
+ * Exceptions thrown by plugins are swallowed and logged; one plugin must not take down the whole front end with a 500.
  */
 class Hook
 {
     /**
-     * 监听器：[钩子名 => [优先级 => [callable, ...]]]
+     * Listeners: [hook name => [priority => [callable, ...]]]
      * @var array<string, array<int, array<int, callable>>>
      */
     protected static array $listeners = [];
 
     /**
-     * 是否已按当前插件状态加载过
+     * Whether it has already been loaded according to the current plugin state.
      * @var bool
      */
     protected static bool $booted = false;
 
     /**
-     * 上次加载时 config/plugins.json 的文件指纹（mtime:size:md5）
+     * File fingerprint of config/plugins.json at the last load (mtime:size:md5).
      * @var string
      */
     protected static string $bootedAt = '';
 
     /**
-     * 加载失败的插件（避免同一次状态下一次请求里反复报错）
+     * Plugins that failed to load (avoid repeating the error on every request under the same state).
      * @var array<string, string>
      */
     protected static array $bootErrors = [];
 
     /**
-     * 当前正在 boot 的插件名（用于统计每个插件注册了多少个钩子）
+     * Name of the plugin currently being booted (used to count how many hooks each plugin registers).
      * @var string|null
      */
     protected static ?string $currentPlugin = null;
 
     /**
-     * 每个插件实际注册的钩子监听数量：[插件名 => 数量]
+     * Number of hook listeners actually registered by each plugin: [plugin name => count].
      * @var array<string, int>
      */
     protected static array $pluginHookCounts = [];
 
     /**
-     * 注册监听
-     * @param string $name 钩子名
+     * Register a listener.
+     * @param string $name Hook name.
      * @param callable $callback
-     * @param int $priority 数值越小越先执行
+     * @param int $priority Smaller values run first.
      * @return void
      */
     public static function add(string $name, callable $callback, int $priority = 10): void
@@ -79,7 +79,7 @@ class Hook
     }
 
     /**
-     * 移除监听：只传钩子名移除全部，传回调则精确移除
+     * Remove listeners: pass only the hook name to remove all, or pass a callback to remove exactly that one.
      * @param string $name
      * @param callable|null $callback
      * @return void
@@ -106,7 +106,7 @@ class Hook
     }
 
     /**
-     * 触发动作（不关心返回值）
+     * Fire an action (return value ignored).
      * @param string $name
      * @param mixed ...$args
      * @return void
@@ -124,7 +124,7 @@ class Hook
     }
 
     /**
-     * 触发过滤器：回调返回值不为 null 时替换当前值
+     * Fire a filter: when the callback returns a non-null value it replaces the current value.
      * @param string $name
      * @param mixed $value
      * @param mixed ...$args
@@ -140,8 +140,8 @@ class Hook
                     $value = $result;
                 }
             } catch (Throwable $e) {
-                // 插件显式抛出的 404 需要继续向上抛，交给 Webman 输出 404 页面；
-                // 其余异常仍按原逻辑记录后跳过，避免插件故障拖垮前台。
+                // A 404 explicitly thrown by a plugin must propagate upward so Webman renders the 404 page;
+                // Other exceptions are still logged and skipped per the original logic, so a plugin failure cannot take down the front end.
                 if ($e instanceof \support\exception\PageNotFoundException) {
                     throw $e;
                 }
@@ -152,7 +152,7 @@ class Hook
     }
 
     /**
-     * 钩子上是否挂了监听
+     * Whether the hook has any listener attached.
      * @param string $name
      * @return bool
      */
@@ -163,7 +163,7 @@ class Hook
     }
 
     /**
-     * 当前已注册的钩子（调试用）
+     * Currently registered hooks (for debugging).
      * @return array<string, int>
      */
     public static function registered(): array
@@ -182,7 +182,7 @@ class Hook
     }
 
     /**
-     * 每个插件实际注册的钩子监听数量
+     * Number of hook listeners actually registered by each plugin.
      * @return array<string, int>
      */
     public static function pluginHookCounts(): array
@@ -192,7 +192,7 @@ class Hook
     }
 
     /**
-     * 插件加载失败的记录（插件管理页展示）
+     * Records of plugin load failures (shown on the plugin management page).
      * @return array<string, string>
      */
     public static function bootErrors(): array
@@ -202,7 +202,7 @@ class Hook
     }
 
     /**
-     * 清空监听并强制下次触发时重新加载插件
+     * Clear listeners and force plugins to reload on the next trigger.
      * @return void
      */
     public static function reset(): void
@@ -216,7 +216,7 @@ class Hook
     }
 
     /**
-     * 按优先级拍平回调列表
+     * Flatten the callback list by priority.
      * @param string $name
      * @return callable[]
      */
@@ -235,7 +235,7 @@ class Hook
     }
 
     /**
-     * 按当前插件状态加载监听（状态文件变化时自动重来一遍）
+     * Load listeners according to the current plugin state (automatically re-run when the state file changes).
      * @return void
      */
     protected static function ensureBooted(): void
@@ -244,7 +244,7 @@ class Hook
         if (self::$booted && $mtime === self::$bootedAt) {
             return;
         }
-        // 先标记，防止插件 boot() 里再调 Hook::add 时重复进入
+        // Mark first to prevent re-entry when a plugin calls Hook::add again inside boot().
         self::$booted = true;
         self::$bootedAt = $mtime;
         self::$listeners = [];
@@ -271,7 +271,7 @@ class Hook
     }
 
     /**
-     * 注册 plugin.php 里声明的钩子
+     * Register the hooks declared in plugin.php.
      * @param array $manifest
      * @return void
      */
@@ -281,7 +281,7 @@ class Hook
             if (!is_string($hookName) || $hookName === '') {
                 continue;
             }
-            // 支持单个 callable 或 callable 列表
+            // Accepts a single callable or a list of callables.
             if (is_callable($listeners) && !is_array($listeners)) {
                 $listeners = [$listeners];
             } elseif (is_array($listeners) && isset($listeners[0]) && is_string($listeners[0]) && count($listeners) === 2) {
@@ -308,7 +308,7 @@ class Hook
     }
 
     /**
-     * 记录插件异常
+     * Log a plugin exception.
      * @param string $name
      * @param Throwable $e
      * @return void

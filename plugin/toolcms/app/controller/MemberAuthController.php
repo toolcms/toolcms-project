@@ -7,8 +7,8 @@ use support\Request;
 use support\Response;
 
 /**
- * TOOLCMS 前台账号：登录、注册、退出、个人资料。
- * 账号与后台共用 toolcms_users；前台注册的用户没有后台角色，只能使用用户中心。
+ * TOOLCMS front-end accounts: login, registration, logout and profile.
+ * Accounts share toolcms_users with the admin; front-registered users have no admin role and can only use the user center.
  */
 class MemberAuthController
 {
@@ -297,7 +297,7 @@ class MemberAuthController
     }
 
     /**
-     * 仅删除本站头像目录内的旧头像，外部地址或默认头像不处理。
+     * Delete only old avatars inside this site's avatar directory; external URLs or the default avatar are left untouched.
      */
     protected function deleteManagedAvatar(string $oldUrl, string $newUrl, string $dir): void
     {

@@ -7,7 +7,7 @@ use plugin\toolcms\app\model\Role;
 use support\Request;
 
 /**
- * TOOLCMS 独立后台认证。
+ * Standalone TOOLCMS admin authentication.
  */
 class AdminAuth
 {
@@ -110,7 +110,7 @@ class AdminAuth
     }
 
     /**
-     * 非超级管理员只能授予自己已拥有的权限，避免借角色分配提权。
+     * Non-super administrators can only grant permissions they already hold, preventing privilege escalation through role assignment.
      */
     public static function canGrantRole(Role $role): bool
     {
@@ -168,10 +168,10 @@ class AdminAuth
     }
 
     /**
-     * 当前后台路由需要的执行权限。
+     * Execution permission required by the current admin route.
      *
-     * 菜单权限决定“能不能进某个模块”，执行权限决定“进去后能不能新增/编辑/删除/上传”。
-     * 返回空字符串表示该请求只读，不需要执行权限。
+     * Menu permission decides "whether a module can be entered"; execution permission decides "whether one can create/edit/delete/upload after entering".
+     * An empty string means the request is read-only and needs no execution permission.
      */
     public static function routeAction(string $path, string $method, array $input = []): string
     {
@@ -183,22 +183,22 @@ class AdminAuth
         $method = strtoupper($method);
         $isWrite = in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true);
 
-        // 登录、安装、个人资料不受执行权限限制
+        // Login, installation and profile pages are not restricted by execution permissions.
         if (in_array($module, ['', 'login', 'logout', 'install', 'captcha', 'profile'], true)) {
             return '';
         }
 
-        // 编辑器上传接口由 EditorUploadController 自己返回编辑器可识别的错误文本
+        // The editor upload endpoint returns editor-recognizable error text via EditorUploadController itself.
         if ($module === 'editor') {
             return '';
         }
 
-        // 菜单排序保存和恢复默认都属于编辑配置
+        // Saving the menu order and restoring defaults both count as configuration editing.
         if ($module === 'menu-order') {
             return $isWrite ? 'action.edit' : '';
         }
 
-        // 文章/字段编辑器和附件库的图片、文件上传
+        // Image/file uploads for article/field editors and the attachment library.
         if ($module === 'upload' || $action === 'upload') {
             return 'action.upload';
         }
@@ -224,7 +224,7 @@ class AdminAuth
         }
 
         if ($action === 'save') {
-            // 文章、单页、分类的 save 只负责新增；设置保存属于编辑
+            // The save actions for articles/pages/categories only handle creation; saving settings counts as editing.
             if (in_array($module, ['article', 'page', 'category'], true)) {
                 return 'action.create';
             }

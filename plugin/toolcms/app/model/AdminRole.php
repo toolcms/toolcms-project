@@ -3,7 +3,7 @@
 namespace plugin\toolcms\app\model;
 
 /**
- * 兼容旧引用的别名，角色关联表已统一为 toolcms_user_roles。
+ * Legacy-compatible alias; the role-association table has been unified to toolcms_user_roles.
  */
 class AdminRole extends UserRole
 {

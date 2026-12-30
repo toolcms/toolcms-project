@@ -38,7 +38,7 @@ class CategoryController
     }
 
     /**
-     * 分类列表
+     * Category list.
      */
     public function index(Request $request, ?string $model = null): Response
     {
@@ -93,7 +93,7 @@ class CategoryController
     }
 
     /**
-     * 添加分类页面
+     * Add-category page.
      */
     public function add(Request $request, ?string $model = null): Response
     {
@@ -118,7 +118,7 @@ class CategoryController
     }
 
     /**
-     * 保存分类
+     * Save category.
      */
     public function save(Request $request, ?string $model = null): Response
     {
@@ -180,7 +180,7 @@ class CategoryController
     }
 
     /**
-     * 编辑分类页面
+     * Edit-category page.
      */
     public function edit(Request $request, ?string $model = null, ?int $id = null): Response
     {
@@ -214,7 +214,7 @@ class CategoryController
     }
 
     /**
-     * 更新分类
+     * Update category.
      */
     public function update(Request $request, ?string $model = null, ?int $id = null): Response
     {
@@ -285,7 +285,7 @@ class CategoryController
     }
 
     /**
-     * 删除（支持单个和批量）
+     * Delete (supports single and bulk).
      */
     public function delete(Request $request, ?string $model = null): Response
     {
@@ -331,7 +331,7 @@ class CategoryController
     }
 
     /**
-     * 修改分类状态
+     * Change category status.
      */
     public function changeStatus(Request $request, ?string $model = null): Response
     {
@@ -360,7 +360,7 @@ class CategoryController
     }
 
     /**
-     * 生成拼音别名；多模型下必须保证全局唯一。
+     * Generate a pinyin slug; under multiple models it must be globally unique.
      */
     private function generateSlug(string $modelKey, string $name, int $ignoreId = 0, bool $appendSuffix = true): string
     {

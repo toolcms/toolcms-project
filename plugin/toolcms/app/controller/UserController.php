@@ -96,13 +96,13 @@ class UserController
         $page = $request->get('page', 1);
         $perPage = 10;
 
-        // 首先获取每个文章的最新评论ID
+        // First fetch the latest comment ID for each article.
         $latestCommentIds = \plugin\toolcms\app\model\Comment::where('user_id', $user['id'])
             ->selectRaw('MAX(id) as latest_id, model_key, article_id')
             ->groupBy('model_key', 'article_id')
             ->pluck('latest_id');
 
-        // 然后获取这些最新评论的详细信息
+        // Then fetch the details of those latest comments.
         $articles = \plugin\toolcms\app\model\Comment::whereIn('id', $latestCommentIds)
             ->where('status', 1)
             ->whereHas('article', function ($query) {
@@ -132,26 +132,26 @@ class UserController
             'siteName' => (string)(config('plugin.toolcms.app.name') ?: 'TOOLCMS'),
         ]);
     }
-    // 用户like和unlike文章
+    // User likes/unlikes an article.
     public function favorite(Request $request)
     {
         $user = $this->member();
         if (!$user) {
             return json(['code' => 401, 'msg' => '请先登录']);
         }
-        $articleId = (int)$request->input('article_id'); // 内容ID
+        $articleId = (int)$request->input('article_id'); // Content ID
         $modelKey = trim((string)$request->input('model_key', 'article')) ?: 'article';
-        $userId = $user['id']; // 用户ID
+        $userId = $user['id']; // User ID
 
         $like = UserLike::where('user_id', $userId)
             ->where('model_key', $modelKey)
             ->where('article_id', $articleId)
-            ->first();  // 查找是否已存在
+            ->first();  // Look up whether it already exists.
 
         if ($like) {
-            $like->delete(); // 如果已存在，删除
+            $like->delete(); // Delete it if it already exists.
         } else {
-            UserLike::create([ // 如果不存在，创建
+            UserLike::create([ // Create it if it does not exist.
                 'user_id' => $userId,
                 'model_key' => $modelKey,
                 'article_id' => $articleId,
@@ -160,7 +160,7 @@ class UserController
         return json(['code' => 0, 'msg' => '操作成功']);
     }
     
-    // 评论点赞
+    // Like a comment.
     public function likeComment(Request $request)
     {
         $user = $this->member();

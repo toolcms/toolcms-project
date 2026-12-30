@@ -7,12 +7,12 @@ use support\Request;
 use support\Response;
 
 /**
- * 前台主题管理
+ * Front-end theme management.
  */
 class ThemeController
 {
     /**
-     * 主题列表
+     * Theme list.
      * @param Request $request
      * @return Response
      */
@@ -21,7 +21,7 @@ class ThemeController
         $page = max(1, (int)$request->get('page', 1));
         $limit = (int)$request->get('limit', 0);
         if (!in_array($limit, [10, 20, 30, 50], true)) {
-            // 没带 limit 时沿用上次选择
+            // When no limit is provided, reuse the last selection.
             $limit = (int)$request->cookie('toolcms_theme_limit', 10);
         }
         $perPage = in_array($limit, [10, 20, 30, 50], true) ? $limit : 10;
@@ -45,7 +45,7 @@ class ThemeController
     }
 
     /**
-     * 切换主题
+     * Switch theme.
      * @param Request $request
      * @return Response
      */
@@ -66,7 +66,7 @@ class ThemeController
     }
 
     /**
-     * 复制主题
+     * Copy a theme.
      * @param Request $request
      * @return Response
      */
@@ -79,7 +79,7 @@ class ThemeController
     }
 
     /**
-     * 删除主题（移入 themes/.trash）
+     * Delete a theme (move it to themes/.trash).
      * @param Request $request
      * @return Response
      */

@@ -10,7 +10,7 @@ class AdminMenu
     }
 
     /**
-     * 不做权限过滤的完整菜单树，供「系统设置 → 菜单管理」排序使用。
+     * Complete menu tree without permission filtering, used by "System Settings -> Menu Management" for ordering.
      */
     public static function rawTree(): array
     {
@@ -35,8 +35,8 @@ class AdminMenu
                 array_splice($menus, $systemIndex, 0, [$pluginMenu]);
             }
         }
-        // 扩展管理只保留 builtin 系统入口；普通插件的页面在「插件配置」。
-        // 停用后的插件菜单立即消失，不再出现点进去只提示“插件未启用”的死入口。
+        // Extension management keeps only the builtin system entry; ordinary plugin pages live under "Plugin Configuration".
+        // A disabled plugin's menu disappears immediately, avoiding dead entries that only show "plugin not enabled" when clicked.
         $pluginAdminMenus = PluginService::adminMenus();
         if ($pluginAdminMenus) {
             $hasExtension = false;
@@ -68,8 +68,8 @@ class AdminMenu
             }
         }
 
-        // 已启用的非默认模型各自成为一个一级菜单：产品模型 → 产品分类 / 产品内容。
-        // 默认文章模型继续使用静态「内容管理」，避免两套入口混在同一组。
+        // Each enabled non-default model becomes a top-level menu: Product model -> Product categories / Product content.
+        // The default article model keeps using the static "Content Management" entry to avoid two sets of entries mixed in the same group.
         $modelGroups = [];
         foreach (ModelService::enabled() as $model) {
             if ((int)($model['is_default'] ?? 0) === 1) {
@@ -116,7 +116,7 @@ class AdminMenu
             array_splice($menus, $insertAt, 0, $modelGroups);
         }
 
-        // 与 toolcms 同级的本地应用：只挂已安装且启用的应用菜单。
+        // Local apps sibling to toolcms: mount menus only for installed and enabled apps.
         $localAppMenus = LocalApps::menuGroups();
         if ($localAppMenus) {
             $menus = array_merge($menus, $localAppMenus);

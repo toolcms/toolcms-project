@@ -3,12 +3,12 @@
 namespace plugin\toolcms\app\admin\service;
 
 /**
- * 字段的可用类型与配置项定义
+ * Available types and configuration-item definitions for fields.
  */
 class FieldType
 {
     /**
-     * 作用对象
+     * Target object.
      * @return array
      */
     public static function objects(): array
@@ -17,10 +17,10 @@ class FieldType
     }
 
     /**
-     * 全部字段类型
+     * All field types.
      *
-     * options 表示该类型在编辑页需要显示的配置项：
-     * choices 选项列表 / columns 列数 / minmax 数值范围 / ext 允许的扩展名 / source 数据源
+     * options denotes the configuration items this type needs to show on the edit page:
+     * choices option list / columns column count / minmax numeric range / ext allowed extensions / source data source.
      *
      * @return array
      */
@@ -279,7 +279,7 @@ class FieldType
     }
 
     /**
-     * 类型名称
+     * Type name.
      * @param string $type
      * @return string
      */
@@ -290,7 +290,7 @@ class FieldType
     }
 
     /**
-     * 是否为多值类型
+     * Whether this is a multi-value type.
      * @param string $type
      * @return bool
      */
@@ -301,7 +301,7 @@ class FieldType
     }
 
     /**
-     * 该类型是否使用数据源
+     * Whether this type uses a data source.
      * @param string $type
      * @return bool
      */
@@ -311,7 +311,7 @@ class FieldType
     }
 
     /**
-     * 按分组归类，用于类型下拉
+     * Group by category, used for the type dropdown.
      * @return array
      */
     public static function grouped(): array
@@ -319,7 +319,7 @@ class FieldType
         $groups = [];
         $hasEditors = EditorManager::hasEditors();
         foreach (self::all() as $key => $info) {
-            // 富文本编辑器类型由插件提供，没有启用编辑器插件时不展示
+            // The rich-text editor type is provided by a plugin; it is not shown when no editor plugin is enabled.
             if ($key === 'editor' && !$hasEditors) {
                 continue;
             }

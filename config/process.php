@@ -22,7 +22,7 @@ return [
     'webman' => [
         'handler' => Http::class,
         'listen' => 'http://0.0.0.0:8787',
-        // 同步阻塞模式：进程数按 CPU * 2 即可，过多只会增加内存占用与进程切换开销
+        // Synchronous blocking mode: CPU count * 2 workers is enough; more only adds memory usage and context-switch overhead
         'count' => cpu_count() * 2,
         'user' => '',
         'group' => '',

@@ -3,10 +3,10 @@
 namespace plugin\toolcms\app\service;
 
 /**
- * 分页器（插件内置实现，替代 jasongrimes/paginator）
+ * Paginator (built-in plugin implementation, replacing jasongrimes/paginator).
  *
- * 保持与原包一致的构造参数、常用取值方法与 HTML 输出，
- * 模板里可以直接 {!! $paginator !!} 或 (string) $paginator。
+ * Keeps the same constructor parameters, common getters and HTML output as the original package,
+ * so templates can use {!! $paginator !!} or (string) $paginator directly.
  */
 class Paginator
 {

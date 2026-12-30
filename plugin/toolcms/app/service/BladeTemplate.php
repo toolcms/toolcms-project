@@ -10,33 +10,33 @@ use function request;
 use function runtime_path;
 
 /**
- * 插件内置的 Blade 兼容模板引擎（无第三方依赖）。
+ * Blade-compatible template engine built into the plugin (no third-party dependencies).
  *
- * 为什么不用 jenssegers/blade：
- *   本项目根 vendor 的 illuminate 为 v13，而 illuminate/view 没有 v13 正式版、
- *   webman/blade 最高只支持 v12，两者无法共存在同一个 autoloader 里。
- *   因此 toolcms 自己实现一套 Blade 语法编译，编译结果写进 runtime 再 include，
- *   不引入任何 composer 依赖，插件目录不再需要 vendor。
+ * Why not jenssegers/blade:
+ *   The root vendor illuminate is v13, but illuminate/view has no stable v13 release and
+ *   webman/blade supports at most v12; the two cannot coexist in the same autoloader.
+ *   So toolcms implements its own Blade-syntax compilation, writes the result into runtime and includes it,
+ *   introducing no composer dependency and removing the need for vendor in plugin directories.
  *
- * 支持的语法（与 Blade 行为一致）：
- *   {{ $x }}  {!! $x !!}  {{-- 注释 --}}
+ * Supported syntax (matching Blade behavior):
+ *   {{ $x }}  {!! $x !!}  {{-- comment --}}
  *   @if @elseif @else @endif  @isset @endisset  @unless @endunless
- *   @foreach @endforeach（含 $loop：index/iteration/remaining/count/first/last/parent）
+ *   @foreach @endforeach (including $loop: index/iteration/remaining/count/first/last/parent)
  *   @forelse @empty @endforelse
  *   @php @endphp  @json($x)
  *   @extends('layout', [...])  @section @endsection @show @yield @parent
  *   @include('view', [...])  @props([...])
- * 未识别的 @xxx 原样保留（例如 CSS 的 @media）。
+ * Unrecognized @xxx is kept as-is (e.g. CSS @media).
  */
 class BladeTemplate
 {
     /**
-     * 编译器版本，改动编译规则时递增以让旧缓存失效
+     * Compiler version; increment when compilation rules change to invalidate old caches.
      */
     private const VERSION = 1;
 
     /**
-     * 与 support\view\Blade::assign 保持同样的语义
+     * Keeps the same semantics as support\view\Blade::assign.
      * @param string|array $name
      * @param mixed $value
      */
@@ -50,7 +50,7 @@ class BladeTemplate
     }
 
     /**
-     * 渲染入口，签名与 Webman\View 接口一致
+     * Render entry point; signature matches the Webman\View interface.
      */
     public static function render(string $template, array $vars, ?string $app = null, ?string $plugin = null): string
     {
@@ -77,7 +77,7 @@ class BladeTemplate
     }
 
     /**
-     * HTML 转义，等价于 Laravel 的 e()
+     * HTML escaping, equivalent to Laravel's e().
      */
     public static function e(mixed $value): string
     {
@@ -103,7 +103,7 @@ class BladeTemplate
     }
 
     /**
-     * 判断某个模板是否存在
+     * Check whether a template exists.
      */
     public static function exists(string $template, ?string $plugin = null, ?string $app = null): bool
     {
@@ -128,7 +128,7 @@ class BladeTemplate
     }
 
     /**
-     * 编译：把 Blade 语法翻译成 PHP
+     * Compile: translate Blade syntax into PHP.
      */
     public static function compile(string $source): string
     {
@@ -137,7 +137,7 @@ class BladeTemplate
 }
 
 /**
- * 编译后的模板运行环境（每次 render 新建实例，避免常驻进程下状态串味）
+ * Runtime environment for a compiled template (a new instance is created per render to avoid state leakage in the resident process).
  */
 class BladeEnv
 {
@@ -162,7 +162,7 @@ class BladeEnv
     }
 
     /**
-     * 解析模板名到具体文件
+     * Resolve a template name to a concrete file.
      */
     public function resolveFile(string $name): string
     {
@@ -192,7 +192,7 @@ class BladeEnv
         unset($__vars['__env'], $__vars['__data'], $__vars['__path'], $__vars['__vars'], $__vars['__engine']);
         ob_start();
         try {
-            // 用独立闭包执行，避免模板变量覆盖引擎自身的局部变量（如 $compiled/$path）
+            // Execute in a separate closure so template variables cannot overwrite the engine's own local variables (such as $compiled/$path).
             (function () use ($__path, $__vars, $__engine) {
                 $__env = $__engine;
                 $__data = $__vars;
@@ -209,7 +209,7 @@ class BladeEnv
 
     private int $depth = 0;
 
-    /** @var string[] 渲染调用链，便于定位递归 */
+    /** @var string[] Render call chain, useful for locating recursion. */
     private array $chain = [];
 
     private function compileFile(string $file): string
@@ -274,11 +274,11 @@ class BladeEnv
             $this->sections[$name] = ['body' => $content, 'seen' => true];
             return;
         }
-        // 已有定义：若已有内容带 @parent 占位，则本次内容作为父级默认内容填进去
+        // Existing definition: if the current content already has an @parent placeholder, this content is filled in as the parent's default content.
         if (strpos($this->sections[$name]['body'], self::PARENT_MARK) !== false) {
             $this->sections[$name]['body'] = str_replace(self::PARENT_MARK, $content, $this->sections[$name]['body']);
         }
-        // 否则保留先定义（子模板）的内容，后到的当默认值忽略
+        // Otherwise keep the content defined first (the child template); the later one is treated as a default and ignored.
     }
 
     public function yieldSection(): string
@@ -304,7 +304,7 @@ class BladeEnv
 }
 
 /**
- * 单个模板的渲染句柄
+ * Render handle for a single template.
  */
 class BladeView
 {
@@ -324,7 +324,7 @@ class BladeView
 }
 
 /**
- * @foreach / @forelse 暴露的 $loop 变量
+ * The $loop variable exposed by @foreach / @forelse.
  */
 class LoopVar
 {
@@ -351,7 +351,7 @@ class LoopVar
 }
 
 /**
- * 语法扫描器：把模板文本翻译成 PHP 代码
+ * Syntax scanner: translates template text into PHP code.
  */
 class BladeCompiler
 {
@@ -382,7 +382,7 @@ class BladeCompiler
         while ($i < $len) {
             $ch = $src[$i];
 
-            // 原生 PHP 区块原样输出（不解析其中的 @ 指令）
+            // Native PHP blocks are output verbatim (the @ directives inside are not parsed).
             if ($ch === '<' && substr($src, $i, 2) === '<?') {
                 $end = strpos($src, '?>', $i);
                 if ($end === false) {
@@ -394,14 +394,14 @@ class BladeCompiler
                 continue;
             }
 
-            // Blade 注释
+            // Blade comments
             if ($ch === '{' && substr($src, $i, 4) === '{{--') {
                 $end = strpos($src, '--}}', $i + 4);
                 $i = $end === false ? $len : $end + 4;
                 continue;
             }
 
-            // 原样输出
+            // Output as-is.
             if ($ch === '{' && substr($src, $i, 3) === '{!!') {
                 [$expr, $i] = $this->readUntil($src, $i + 3, '!!}');
                 $out .= '<?php echo ' . trim($expr) . '; ?>';
@@ -418,25 +418,25 @@ class BladeCompiler
                 continue;
             }
 
-            // Blade 里 @{{ ... }} 表示原样输出（layui 模板常这么写）
+            // In Blade, @{{ ... }} means output as-is (commonly used in layui templates).
             if ($ch === '@' && substr($src, $i, 3) === '@{{') {
                 $out .= '{{';
                 $i += 3;
                 continue;
             }
 
-            // 指令
+            // Directive
             if ($ch === '@' && preg_match('/^@([a-zA-Z_][a-zA-Z0-9_]*)/', substr($src, $i, 40), $m)) {
                 $name = strtolower($m[1]);
                 $afterName = $i + 1 + strlen($m[1]);
-                // 紧跟字母数字的（例如邮箱里的 @qq）不是指令
+                // Something immediately following alphanumeric characters (e.g. @qq in an email) is not a directive.
                 if ($afterName < $len && preg_match('/[a-zA-Z0-9_]/', $src[$afterName]) && !in_array($name, $this->knownDirectives(), true)) {
                     $out .= $ch;
                     $i++;
                     continue;
                 }
                 if (!in_array($name, $this->knownDirectives(), true)) {
-                    // 未知指令（如 CSS @media）原样保留
+                    // Unknown directives (e.g. CSS @media) are kept as-is.
                     $out .= substr($src, $i, 1 + strlen($m[1]));
                     $i = $afterName;
                     continue;
@@ -452,10 +452,10 @@ class BladeCompiler
                 }
                 $i = $next;
 
-                // @php ... @endphp 直接吃掉整段，不参与指令扫描
+                // @php ... @endphp consumes the whole segment directly and does not participate in directive scanning.
                 if ($name === 'php') {
                     if ($args !== null) {
-                        // 单行写法 @php($x = ...)
+                        // Single-line form @php($x = ...)
                         $out .= '<?php ' . $args . '; ?>';
                         continue;
                     }
@@ -531,7 +531,7 @@ class BladeCompiler
                 $this->forelseStack = array_values(array_diff($this->forelseStack, [$id]));
                 return "<?php endif; \$loop = \$__loopParent$id; ?>";
             case 'php':
-                // 正常路径已在 scan() 里整段处理，这里兜底
+                // The normal path is already handled as a whole in scan(); this is only a fallback.
                 return '';
             case 'json':
                 return '<?php echo json_encode(' . $args . ', 15); ?>';

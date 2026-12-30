@@ -6,33 +6,33 @@ use plugin\toolcms\app\model\Field;
 use plugin\toolcms\app\service\PluginLoader;
 
 /**
- * TOOLCMS 内容编辑器统一入口。
+ * Unified entry point for the TOOLCMS content editor.
  *
- * 编辑器由 TOOLCMS 插件提供：插件清单 type=editor，并声明 editor.assets，
- * 插件类实现静态 render(string $name, string $value, array $options): string。
+ * Editors are provided by TOOLCMS plugins: a plugin manifest has type=editor and declares editor.assets,
+ * and the plugin class implements static render(string $name, string $value, array $options): string.
  *
- * - 已启用的编辑器插件才会出现在字段类型“富文本编辑器”的可选列表里
- * - Markdown 也由 markdown 插件提供，不再内置到 EditorManager
- * - 启用的编辑器插件按目录顺序取第一个作为默认内容编辑器；都未启用时退回普通文本域
- * - 编辑器静态资源在启用/首次渲染时自动发布到 plugin/toolcms/public/editor/asset/{插件}/，
- *   停用或卸载时自动删除；发布失败时才回退到 EditorAssetController 的虚拟路由
+ * - Only enabled editor plugins appear in the "rich-text editor" selectable list of the field type.
+ * - Markdown is also provided by the markdown plugin and is no longer built into EditorManager.
+ * - Among enabled editor plugins, the first by directory order is used as the default content editor; when none is enabled, fall back to a plain textarea.
+ * - Editor static assets are published automatically to plugin/toolcms/public/editor/asset/{plugin}/ on enable/first render,
+ *   and removed automatically on disable/uninstall; the virtual route of EditorAssetController is used only when publishing fails.
  */
 class EditorManager
 {
     /**
-     * 已输出过资源的请求对象，避免同一页面重复引入
+     * Request objects whose assets have already been output, avoiding duplicate includes on the same page.
      * @var \WeakMap|null
      */
     protected static ?\WeakMap $assetsRequests = null;
 
     /**
-     * 本次进程内已确认发布完成的编辑器
+     * Editors confirmed as published within this process.
      * @var array<string, bool>
      */
     protected static array $assetsPublished = [];
 
     /**
-     * 已启用的编辑器插件
+     * Enabled editor plugins.
      * @return array<string, array>
      */
     public static function editors(): array
@@ -57,7 +57,7 @@ class EditorManager
     }
 
     /**
-     * 是否存在已启用的编辑器插件
+     * Whether an enabled editor plugin exists.
      * @return bool
      */
     public static function hasEditors(): bool
@@ -66,7 +66,7 @@ class EditorManager
     }
 
     /**
-     * 字段编辑页的编辑器下拉选项
+     * Editor dropdown options for the field edit page.
      * @return array<string, string>
      */
     public static function options(): array
@@ -79,7 +79,7 @@ class EditorManager
     }
 
     /**
-     * 当前默认内容编辑器插件名；没有启用任何编辑器插件时返回空字符串
+     * Current default content-editor plugin name; empty string when no editor plugin is enabled.
      * @return string
      */
     public static function activeName(): string
@@ -96,7 +96,7 @@ class EditorManager
     }
 
     /**
-     * 当前内容编辑器信息
+     * Current content editor information.
      * @return array
      */
     public static function activeInfo(): array
@@ -123,8 +123,8 @@ class EditorManager
     }
 
     /**
-     * 写入默认内容编辑器，供插件启用时切换
-     * @param string $name 编辑器插件目录名
+     * Write the default content editor, used to switch when a plugin is enabled.
+     * @param string $name Editor plugin directory name.
      * @return bool
      */
     public static function setActive(string $name): bool
@@ -135,7 +135,7 @@ class EditorManager
     }
 
     /**
-     * 当前是否使用 Markdown 编辑器插件
+     * Whether the Markdown editor plugin is currently in use.
      * @return bool
      */
     public static function isMarkdown(): bool
@@ -145,10 +145,10 @@ class EditorManager
     }
 
     /**
-     * 编辑器静态资源的公开目录。
+     * Public directory for editor static assets.
      *
-     * URL /app/toolcms/... 在 Webman 里映射到 plugin/toolcms/public，
-     * 所以这里必须发布到插件自己的 public，而不是站点根 public/app/toolcms。
+     * The URL /app/toolcms/... maps to plugin/toolcms/public in Webman,
+     * so assets must be published into the plugin's own public, not the site-root public/app/toolcms.
      *
      * @param string $name
      * @return string
@@ -159,13 +159,13 @@ class EditorManager
     }
 
     /**
-     * 把编辑器插件里的静态文件发布到 public，供 Webman 直接作为静态文件返回。
+     * Publish static files from an editor plugin into public so Webman can serve them directly as static files.
      *
-     * 生产环境要点：
-     * - 目标目录是 plugin/toolcms/public，不是站点根 public
-     * - 先写临时目录，成功后再原子替换，避免并发请求读到半套资源
-     * - 用文件锁串行化发布/清理，避免多 worker 同时删除或复制
-     * - 签名包含每个资源文件的 mtime + 大小，插件只改 js 不升版本也能刷新
+     * Production notes:
+     * - The target directory is plugin/toolcms/public, not the site-root public.
+     * - Write to a temp directory first, then atomically replace on success, preventing concurrent requests from reading a half-published set.
+     * - Serialize publishing/cleanup with a file lock to avoid multiple workers deleting or copying simultaneously.
+     * - The signature includes mtime + size of every asset file, so a plugin that changes only JS can refresh without bumping the version.
      *
      * @param string $name
      * @param bool $force
@@ -215,14 +215,14 @@ class EditorManager
         }
 
         try {
-            // 拿到锁后先清掉上次进程中断留下的临时目录，避免 Windows 下越积越多
+            // After acquiring the lock, first clean temporary directories left by a previous interrupted process, preventing accumulation on Windows.
             foreach ((array)glob($assetsDir . '/.' . $name . '.publish-*') as $stale) {
                 if (is_dir($stale)) {
                     self::deleteDir($stale);
                 }
             }
 
-            // 拿到锁后重新检查，避免另一个 worker 已经发布完成
+            // Re-check after acquiring the lock, in case another worker has already finished publishing.
             $signature = self::assetsSignature($source, $manifest);
             if (!$force && is_file($stampFile)) {
                 $stamp = json_decode((string)@file_get_contents($stampFile), true);
@@ -267,7 +267,7 @@ class EditorManager
                 return false;
             }
 
-            // Windows 下目录迭代器仍持有句柄时，rename 子目录会失败；先释放再替换
+            // On Windows, when the directory iterator still holds a handle, renaming a subdirectory fails; release it before replacing.
             unset($file, $iterator);
             gc_collect_cycles();
 
@@ -283,7 +283,7 @@ class EditorManager
                 'published_at' => date('Y-m-d H:i:s'),
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
 
-            // 先备份旧目录，再替换；替换失败时把旧目录还原，页面不会读到半套资源
+            // Back up the old directory first, then replace; if replacement fails, restore the old directory so the page never reads a half-published set of assets.
             $backup = '';
             if (is_dir($target) || is_link($target)) {
                 $backup = $assetsDir . '/.' . $name . '.old-' . getmypid() . '-' . str_replace('.', '', uniqid('', true));
@@ -323,7 +323,7 @@ class EditorManager
     }
 
     /**
-     * 删除已发布的编辑器静态资源（停用 / 卸载 / 删除插件时调用）
+     * Delete published editor static assets (called on disable/uninstall/delete plugin).
      * @param string $name
      * @return bool
      */
@@ -360,8 +360,8 @@ class EditorManager
     }
 
     /**
-     * 发布/清理共用的文件锁。
-     * 放在 runtime 下，不进入 public，也不会被当成静态资源访问。
+     * File lock shared by publishing/cleanup.
+     * It lives under runtime, so it is not placed in public and cannot be accessed as a static asset.
      *
      * @param string $name
      * @return string
@@ -376,7 +376,7 @@ class EditorManager
     }
 
     /**
-     * 资源签名：版本 + 每个可公开文件的 mtime/size
+     * Asset signature: version + mtime/size of every publicly exposed file.
      * @param string $source
      * @param array $manifest
      * @return string
@@ -411,7 +411,7 @@ class EditorManager
     }
 
     /**
-     * 清单里声明的第一个 js/css，用来快速判断资源是否还在
+     * The first js/css declared in the manifest, used to quickly check whether assets still exist.
      * @param array $manifest
      * @return string
      */
@@ -433,7 +433,7 @@ class EditorManager
     }
 
     /**
-     * 是否属于可公开的静态资源
+     * Whether a file is a public static asset.
      * @param string $relative
      * @return bool
      */
@@ -443,7 +443,7 @@ class EditorManager
         if ($relative === '' || str_contains('/' . $relative, '/.')) {
             return false;
         }
-        // 不把后台页面、模板、SQL、说明文件带进 public
+        // Do not bring admin pages, templates, SQL or documentation files into public.
         $first = strtolower((string)strtok($relative, '/'));
         if (in_array($first, ['admin', 'view', 'views', 'template', 'templates', 'config', 'runtime'], true)) {
             return false;
@@ -456,7 +456,7 @@ class EditorManager
     }
 
     /**
-     * 递归删除目录；目标本身是软链接时只删链接，不跟进目标目录
+     * Recursively delete a directory; when the target itself is a symlink, delete only the link without following the target directory.
      * @param string $dir
      * @return bool
      */
@@ -478,7 +478,7 @@ class EditorManager
                     'dir' => $file->isDir(),
                 ];
             }
-            // Windows 下迭代器会持有目录句柄，先全部释放再删除，否则 rmdir 会失败
+            // On Windows the iterator holds directory handles; release them all before deleting, otherwise rmdir fails.
             unset($file, $iterator);
             gc_collect_cycles();
             foreach ($entries as $entry) {
@@ -501,7 +501,7 @@ class EditorManager
     }
 
     /**
-     * 插件资源目录 URL
+     * Plugin asset directory URL.
      * @param string $name
      * @return string
      */
@@ -511,7 +511,7 @@ class EditorManager
     }
 
     /**
-     * 插件内单个资源 URL
+     * URL of a single asset inside a plugin.
      * @param string $name
      * @param string $file
      * @return string
@@ -524,7 +524,7 @@ class EditorManager
     }
 
     /**
-     * 已启用编辑器的 CSS/JS 与前端辅助脚本
+     * CSS/JS and front-end helper scripts of enabled editors.
      * @return string
      */
     public static function assetsHtml(): string
@@ -539,13 +539,13 @@ class EditorManager
         }
         $html = '';
         foreach (self::editors() as $name => $editor) {
-            // 启用后首次渲染时自动把资源发布到 public，不依赖路由是否已注册
+            // On the first render after enable, publish assets to public automatically, without depending on route registration.
             self::publishAssets($name);
 
             $assets = (array)$editor['assets'];
             $css = (array)($assets['css'] ?? []);
             $js = (array)($assets['js'] ?? []);
-            // 兼容 editor.assets 直接写成 ['a.css', 'a.js'] 的简写
+            // Support the shorthand where editor.assets is written directly as ['a.css', 'a.js'].
             if (!isset($assets['css']) && !isset($assets['js'])) {
                 $css = [];
                 $js = $assets;
@@ -588,10 +588,10 @@ HTML;
     }
 
     /**
-     * 渲染一个编辑器实例
-     * @param string $name 表单 name
-     * @param string $value 当前值
-     * @param array $options id / editor / height / simple
+     * Render an editor instance.
+     * @param string $name Form name.
+     * @param string $value Current value.
+     * @param array $options id / editor / height / simple.
      * @return string
      */
     public static function renderEditor(string $name, string $value, array $options = []): string
@@ -612,7 +612,7 @@ HTML;
     }
 
     /**
-     * 字段控件
+     * Field control.
      * @param Field $field
      * @param mixed $value
      * @return string
@@ -637,7 +637,7 @@ HTML;
     }
 
     /**
-     * 无编辑器插件时的普通多行文本
+     * Plain multi-line text used when no editor plugin exists.
      * @param string $name
      * @param string $value
      * @param array $options
@@ -651,7 +651,7 @@ HTML;
     }
 
     /**
-     * HTML 转义
+     * HTML escaping.
      * @param string $value
      * @return string
      */

@@ -6,20 +6,20 @@ use plugin\toolcms\app\admin\service\FieldType;
 use support\Model;
 
 /**
- * 字段定义
+ * Field definition
  *
  * @property int $id
- * @property string $object 作用对象：global/category/article/tag/comment/user
- * @property string $name 字段标识
- * @property string $label 字段名称
- * @property string $type 字段类型
- * @property string|null $options 配置项 JSON
- * @property string|null $default_value 默认值
- * @property string|null $tip 填写提示
- * @property int $required 是否必填
- * @property int $sort 排序
- * @property int $status 1 启用 0 停用
- * @property int $frontend 前台用户中心：0 不显示 1 只读 2 可编辑
+ * @property string $object Target object: global/category/article/tag/comment/user
+ * @property string $name Field key
+ * @property string $label Field label
+ * @property string $type Field type
+ * @property string|null $options Options JSON
+ * @property string|null $default_value Default value
+ * @property string|null $tip Fill-in hint
+ * @property int $required Whether required
+ * @property int $sort Sort order
+ * @property int $status 1 enabled 0 disabled
+ * @property int $frontend Front-end user center: 0 hidden 1 read-only 2 editable
  * @property string|null $created_at
  * @property string|null $updated_at
  */
@@ -54,10 +54,10 @@ class Field extends Model
     ];
 
     /**
-     * 是否是“原生表字段”的显示信息记录
+     * Whether this is a display-info record for a "native table field"
      *
-     * 原生表字段不新增物理列，只把名称/分组/排序等展示信息寄存在 toolcms_fields 中，
-     * 通过 options.table_column 标记，避免出现在自定义字段表单里重复渲染。
+     * Native table fields add no physical column; only display info such as name/group/sort is stored in toolcms_fields,
+     * marked via options.table_column, so they are not rendered again in the custom-field form.
      *
      * @return bool
      */
@@ -67,7 +67,7 @@ class Field extends Model
     }
 
     /**
-     * 前台用户中心是否展示
+     * Whether the front-end user center displays this field
      * @return bool
      */
     public function showInFrontend(): bool
@@ -76,7 +76,7 @@ class Field extends Model
     }
 
     /**
-     * 前台用户中心是否允许用户自行编辑
+     * Whether the front-end user center allows users to edit this field themselves
      * @return bool
      */
     public function editableInFrontend(): bool
@@ -85,7 +85,7 @@ class Field extends Model
     }
 
     /**
-     * 解析配置项
+     * Parse the config item
      * @return array
      */
     public function optionsArray(): array
@@ -98,7 +98,7 @@ class Field extends Model
     }
 
     /**
-     * 读取单个配置项
+     * Read a single config item
      * @param string $key
      * @param mixed $default
      * @return mixed
@@ -110,7 +110,7 @@ class Field extends Model
     }
 
     /**
-     * 选项列表（单选框/多选框/列表框/穿梭框）
+     * Option list (radio/checkbox/select/transfer)
      * @return array [['label' => '', 'value' => ''], ...]
      */
     public function choices(): array
@@ -135,7 +135,7 @@ class Field extends Model
     }
 
     /**
-     * 是否多值字段（多选类）
+     * Whether it is a multi-value field (multi-select types)
      * @return bool
      */
     public function isMultiple(): bool
@@ -144,7 +144,7 @@ class Field extends Model
         if (in_array($type, ['checkbox', 'transfer', 'textarray'], true)) {
             return true;
         }
-        // 固定多值类型（用户/角色/栏目/文章穿梭框/数据树形多选等）
+        // Fixed multi-value types (user/role/column/article transfer boxes, data-tree multi-select, etc.)
         if (FieldType::isMultipleByType($type)) {
             return true;
         }

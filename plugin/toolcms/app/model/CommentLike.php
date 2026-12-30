@@ -12,13 +12,13 @@ class CommentLike extends Model
 
     protected $fillable = ['user_id', 'comment_id', 'article_id', 'model_key'];
 
-    // 关联用户
+    // Related user
     public function user()
     {
         return $this->belongsTo(User::class);
     }
 
-    // 关联评论
+    // Related comment
     public function comment()
     {
         return $this->belongsTo(Comment::class);

@@ -3,85 +3,85 @@
 namespace plugin\toolcms\app\service;
 
 /**
- * TOOLCMS 专属插件加载器
+ * TOOLCMS-specific plugin loader.
  *
- * 插件只属于 TOOLCMS：目录放在 plugin/toolcms/plugins/{name}/，
- * 不会像 Webman 插件那样被 config/plugin 扫描注册，也不会影响站点里的其它插件。
+ * Plugins belong only to TOOLCMS: directories live under plugin/toolcms/plugins/{name}/ and are
+ * not scanned/registered by config/plugin like Webman plugins, nor do they affect other plugins on the site.
  *
- * 目录结构：
+ * Directory structure:
  *   plugin/toolcms/plugins/{name}/
- *     plugin.php              插件清单（必填）
- *     Plugin.php              插件类：boot()/install()/uninstall()，以及钩子方法（可选）
- *     install.sql             安装数据表（可选）
- *     uninstall.sql           卸载数据表（可选）
- *     routes.php              前台路由（可选，重载 webman 后生效）
- *     admin/view/{view}.blade.php   后台自定义页面（可选）
- *     admin/view/settings.blade.php 插件设置页（声明 settings 时必填）
+ *     plugin.php              Plugin manifest (required)
+ *     Plugin.php              Plugin class: boot()/install()/uninstall(), plus hook methods (optional)
+ *     install.sql             Installation tables (optional)
+ *     uninstall.sql           Uninstallation tables (optional)
+ *     routes.php              Front-end routes (optional, effective after a webman reload)
+ *     admin/view/{view}.blade.php   Custom admin page (optional)
+ *     admin/view/settings.blade.php Plugin settings page (required when settings are declared)
  *
- * 状态文件：plugin/toolcms/config/plugins.json
+ * State file: plugin/toolcms/config/plugins.json
  *   {"state": {"seo_tools": {"enabled": true, "installed": true, ...}},
  *    "settings": {"seo_tools": {"default_keywords": "..."}}}
  *
- * 这里只负责「发现 / 状态 / 设置 / 钩子加载」，具体安装、菜单挂载、卸载在
- * app/admin/service/PluginService.php 里做，前台请求不会加载后台服务。
+ * This class only handles "discovery / state / settings / hook loading"; actual installation, menu mounting and uninstallation
+ * live in app/admin/service/PluginService.php, and front-end requests never load admin services.
  */
 class PluginLoader
 {
     /**
-     * 插件目录名规则：小写字母开头，2-30 位
+     * Plugin directory-name rule: starts with a lowercase letter, 2-30 characters.
      */
     public const NAME_PATTERN = '/^[a-z][a-z0-9_]{1,29}$/';
 
     /**
-     * 状态缓存
+     * State cache.
      * @var array|null
      */
     protected static ?array $stateCache = null;
 
     /**
-     * 状态缓存对应的文件指纹（mtime:size:md5，不能用秒级 mtime：
-     * 同一秒内两次写入 mtime 不变，worker 会继续用旧缓存，随后保存设置时
-     * 把期间新装的插件整条写没 —— 现象是「后台有、前台不生效」）
+     * File fingerprint corresponding to the state cache (mtime:size:md5; second-level mtime is insufficient:
+     * two writes within the same second leave mtime unchanged, so the worker keeps using the stale cache and a later
+     * settings save wipes plugins installed in between - the symptom is "present in admin, inactive on the front end").
      * @var string
      */
     protected static string $stateCacheStamp = '';
 
     /**
-     * 清单缓存
+     * Manifest cache.
      * @var array
      */
     protected static array $manifestCache = [];
 
     /**
-     * 清单缓存对应的状态 + 目录 mtime
+     * State + directory mtime corresponding to the manifest cache.
      * @var string
      */
     protected static string $manifestCacheStamp = '';
 
     /**
-     * 清单戳上次计算时间（秒级节流）
+     * Last time the manifest stamp was computed (second-level throttling).
      *
-     * 清单戳要 stat 每个 plugin.php，Windows 上一次 5ms+ 起步。
-     * 常驻内存下每个请求可能读十几次设置，不节流就等于把开销放大十几倍，
-     * 所以同一秒内只重新计算一次：配置改动最多延迟 1 秒生效。
+     * Computing the stamp stats every plugin.php, which costs 5ms+ per pass on Windows.
+     * In a resident process each request may read settings a dozen times; without throttling the cost would be amplified by an order of magnitude,
+     * so it is recomputed at most once per second: configuration changes take effect within at most 1 second.
      * @var float
      */
     protected static float $stampCheckedAt = 0.0;
 
     /**
-     * 设置合并结果缓存：[插件名 => 设置数组]，归属的清单戳见 $settingsCacheStamp
+     * Cache of merged settings: [plugin name => settings array]; the manifest stamp it belongs to is $settingsCacheStamp.
      * @var array<string, array>
      */
     protected static array $settingsCache = [];
 
     /**
-     * 设置缓存对应的清单戳
+     * Manifest stamp corresponding to the settings cache.
      * @var string
      */
     protected static string $settingsCacheStamp = '';
 
     /**
-     * 插件根目录
+     * Plugin root directory.
      * @return string
      */
     public static function pluginsPath(): string
@@ -90,7 +90,7 @@ class PluginLoader
     }
 
     /**
-     * 单个插件目录
+     * A single plugin directory.
      * @param string $name
      * @return string
      */
@@ -101,7 +101,7 @@ class PluginLoader
     }
 
     /**
-     * 状态文件
+     * State file path.
      * @return string
      */
     public static function stateFile(): string
@@ -110,7 +110,7 @@ class PluginLoader
     }
 
     /**
-     * 状态文件指纹（mtime:size:md5），不存在时为 '0'
+     * State-file fingerprint (mtime:size:md5), '0' when it does not exist.
      * @return string
      */
     public static function stateMtime(): string
@@ -124,7 +124,7 @@ class PluginLoader
     }
 
     /**
-     * 清空进程内缓存（上传/删除插件目录后调用）
+     * Clear in-process caches (call after uploading/deleting a plugin directory).
      * @return void
      */
     public static function flush(): void
@@ -139,7 +139,7 @@ class PluginLoader
     }
 
     /**
-     * 插件目录名是否合法
+     * Whether the plugin directory name is valid.
      * @param string $name
      * @return bool
      */
@@ -149,7 +149,7 @@ class PluginLoader
     }
 
     /**
-     * 完整状态（未安装过插件时为空结构）
+     * Full state (empty structure when no plugin has ever been installed).
      * @return array{state: array, settings: array}
      */
     public static function state(): array
@@ -173,12 +173,12 @@ class PluginLoader
     }
 
     /**
-     * 写入状态文件（先写临时文件再替换，避免并发读到半个 JSON）
+     * Write the state file (write a temp file first, then replace, so concurrent reads never see half-written JSON).
      *
-     * 一律以磁盘上的最新内容为底、用调用方的条目覆盖同名项：worker 是常驻进程，
-     * 调用方手里的 state 可能来自几秒前的缓存，整体覆盖会把期间新装的插件
-     * （或刚保存的设置）整条抹掉，现象就是「后台显示已启用、前台完全不生效」。
-     * 真正要删条目（卸载）走 forget()，不要靠覆盖。
+     * Always build on the latest on-disk content and overwrite same-named entries with the caller's items: the worker is a
+     * long-running process and the caller's state may come from a cache a few seconds old; overwriting wholesale would wipe
+     * plugins installed in the meantime (or settings just saved), showing "enabled in admin but completely inactive on the
+     * front end". To actually remove an entry (uninstall), use forget(); do not rely on overwrite.
      *
      * @param array $state
      * @return bool
@@ -189,7 +189,7 @@ class PluginLoader
     }
 
     /**
-     * 删除某个插件的状态与设置（卸载专用）。
+     * Delete a plugin's state and settings (for uninstall only).
      * @param string $name
      * @return bool
      */
@@ -201,7 +201,7 @@ class PluginLoader
     /**
      * @param array $state
      * @param array $settings
-     * @param string $remove 要删除的插件名
+     * @param string $remove Plugin name to remove.
      * @return bool
      */
     protected static function writeState(array $state, array $settings, string $remove = ''): bool
@@ -231,7 +231,7 @@ class PluginLoader
             unset($final['state'][$remove], $final['settings'][$remove]);
         }
 
-        // 覆盖会把磁盘上多出来的条目写没，这里留一条记录，便于以后排查是谁干的
+        // Overwrite would erase entries extra on disk; leave a record here to help trace who did it later.
         $dropped = array_diff(array_keys($diskState), array_keys($final['state']));
         if ($dropped) {
             $backtrace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 6);
@@ -276,14 +276,14 @@ class PluginLoader
     }
 
     /**
-     * 全部可用插件清单：[目录名 => 清单]
+     * List of all available plugins: [directory name => manifest].
      * @return array<string, array>
      */
     public static function manifests(): array
     {
         $dir = self::pluginsPath();
-        // 只清这个目录的 stat 缓存，别用无参 clearstatcache()：后者会把整个
-        // 进程的 stat 缓存全部作废，接下来的模板/静态文件判断又要重新走磁盘
+        // Only clear the stat cache for this directory; do not use argument-less clearstatcache(): the latter clears the entire
+        // Invalidate all of the process's stat cache; subsequent template/static-file checks go back to disk.
         clearstatcache(true, $dir);
         $stamp = self::manifestStamp($dir);
         if (self::$manifestCacheStamp === $stamp) {
@@ -310,16 +310,16 @@ class PluginLoader
     }
 
     /**
-     * 清单缓存戳：状态文件 mtime + 插件目录 mtime + 每个 plugin.php 的 mtime
+     * Manifest cache stamp: state-file mtime + plugin-directory mtime + mtime of every plugin.php.
      *
-     * 只算前两项的话，改 plugin.php 内容既不会改状态文件、也不会改目录 mtime，
-     * 戳就一直不变，常驻内存下会永远返回旧清单，改清单等于没改。
+     * If only the first two were used, editing plugin.php content would change neither the state file nor the directory mtime,
+     * so the stamp would never change and the resident process would forever return the stale manifest, making manifest edits ineffective.
      * @param string $dir
      * @return string
      */
     protected static function manifestStamp(string $dir): string
     {
-        // 一秒内重复调用直接复用上次结果，避免每个请求把 20 多个 plugin.php 全部 stat 一遍
+        // Repeated calls within one second reuse the last result, avoiding stat-ing all 20+ plugin.php files on every request.
         $now = microtime(true);
         if (self::$manifestCacheStamp !== '' && ($now - self::$stampCheckedAt) < 1.0) {
             return self::$manifestCacheStamp;
@@ -339,7 +339,7 @@ class PluginLoader
                     continue;
                 }
                 $file = $dir . '/' . $name . '/plugin.php';
-                // mtime 只有秒级精度，同一秒内改写会漏判，所以带上文件大小
+                // mtime has only second-level precision and rewrites within the same second would be missed, so include the file size.
                 $parts[$name] = is_file($file)
                     ? (int)filemtime($file) . '.' . (int)filesize($file)
                     : '0';
@@ -349,7 +349,7 @@ class PluginLoader
     }
 
     /**
-     * 单个插件清单
+     * A single plugin manifest.
      * @param string $name
      * @return array|null
      */
@@ -362,7 +362,7 @@ class PluginLoader
     }
 
     /**
-     * 已启用插件清单（前台钩子只加载这些）
+     * Manifest of enabled plugins (only these are loaded for front-end hooks).
      * @return array<string, array>
      */
     public static function enabledManifests(): array
@@ -378,7 +378,7 @@ class PluginLoader
     }
 
     /**
-     * 是否已启用
+     * Whether it is enabled.
      * @param string $name
      * @return bool
      */
@@ -388,7 +388,7 @@ class PluginLoader
     }
 
     /**
-     * 是否已安装（执行过安装脚本 / 建过表）
+     * Whether it is installed (install script ran / tables created).
      * @param string $name
      * @return bool
      */
@@ -398,7 +398,7 @@ class PluginLoader
     }
 
     /**
-     * 插件设置：清单默认值 + 后台保存值
+     * Plugin settings: manifest defaults plus admin-saved values.
      * @param string $name
      * @return array
      */
@@ -408,7 +408,7 @@ class PluginLoader
         if ($manifest === null) {
             return [];
         }
-        // 同一个清单戳下，合并结果不会变，缓存下来
+        // Under the same manifest stamp the merged result does not change, so cache it.
         if (self::$settingsCacheStamp !== self::$manifestCacheStamp) {
             self::$settingsCache = [];
             self::$settingsCacheStamp = self::$manifestCacheStamp;
@@ -433,7 +433,7 @@ class PluginLoader
     }
 
     /**
-     * 保存单个插件的设置
+     * Save settings for a single plugin.
      * @param string $name
      * @param array $values
      * @return bool
@@ -446,7 +446,7 @@ class PluginLoader
     }
 
     /**
-     * 清单默认值
+     * Default manifest values.
      * @return array
      */
     public static function defaults(): array
@@ -469,7 +469,7 @@ class PluginLoader
     }
 
     /**
-     * 读取 plugin.php，异常与非法清单都返回 null
+     * Read plugin.php; exceptions and invalid manifests both return null.
      * @param string $name
      * @return array|null
      */

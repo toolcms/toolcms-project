@@ -1,14 +1,14 @@
 <?php
 
 /**
- * PHP 8.6 兼容垫片：为 PHP 8.1-8.5 提供全局 SortDirection 枚举。
+ * PHP 8.6 compatibility shim: provides the global SortDirection enum for PHP 8.1-8.5.
  *
- * illuminate/database 13.x 的 orderBy() 默认参数使用了 SortDirection，
- * 如果生产环境没有安装 symfony/polyfill-php86，调用 orderBy('field')
- * 就会在解析默认参数时抛出 Class "SortDirection" not found。
+ * The default argument of illuminate/database 13.x orderBy() uses SortDirection.
+ * If symfony/polyfill-php86 is not installed in production, calling orderBy('field')
+ * throws "Class 'SortDirection' not found" while resolving the default argument.
  *
- * 这里只在类不存在时补一个最小枚举；如果已经安装了 polyfill 或使用
- * PHP 8.6 原生枚举，则直接跳过，不会重复声明。
+ * This only defines a minimal enum when the class is missing; if the polyfill is
+ * installed or the native PHP 8.6 enum is used, it is skipped to avoid duplicate declarations.
  */
 
 if (!enum_exists('SortDirection')) {

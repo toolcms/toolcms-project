@@ -1,7 +1,8 @@
 <?php
-// 数据库配置。
-// 首次访问站点会进入内置安装向导，填写数据库信息后由程序自动覆写本文件；
-// 这里的空值仅为安装前占位，请勿在未安装时手动依赖此连接。
+// Database configuration.
+// On the first visit the built-in installer runs; after the database details are submitted, this file
+// is overwritten automatically. The empty values below are only pre-install placeholders; do not rely
+// on this connection before installation.
 return  [
     'default' => 'mysql',
     'connections' => [

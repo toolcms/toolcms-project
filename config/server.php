@@ -13,8 +13,9 @@
  */
 
 return [
-    // 监听地址自 webman 1.6.0 起已从 server.php 移至 config/process.php 的 webman 进程，
-    // 此处不要再配置 listen，否则会与 process.php 的 HTTP worker 重复绑定 8787，报 Address already in use。
+    // Since webman 1.6.0 the listen address has moved from server.php to the webman process in
+    // config/process.php. Do not set listen here, otherwise it binds port 8787 again together with
+    // the HTTP worker in process.php and fails with "Address already in use".
     'event_loop' => '',
     'stop_timeout' => 2,
     'pid_file' => runtime_path() . '/webman.pid',

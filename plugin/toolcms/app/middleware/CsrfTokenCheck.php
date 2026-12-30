@@ -9,53 +9,53 @@ use Webman\MiddlewareInterface;
 class CsrfTokenCheck implements MiddlewareInterface
 {
     /**
-     * 排除的应用
+     * Excluded apps
      * @var array
      */
     protected $excludedApps = [];
 
     /**
-     * 构造函数
+     * Constructor
      */
     public function __construct($excludedApps = [])
     {
         $this->excludedApps = $excludedApps;
     }
-    // 需要验证 CSRF 的 HTTP 方法
+    // HTTP methods that require CSRF verification
     protected $methodsToVerify = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
-    // 在 CsrfTokenCheck 中间件中添加：
+    // Add this in the CsrfTokenCheck middleware:
     public function process(Request $request, callable $handler): Response
     {
-        // 当前请求的应用属于排除列表，则忽略
+        // If the current request's app is in the exclusion list, ignore it
         if (in_array($request->app, $this->excludedApps)) {
             return $handler($request);
         }
-        // 插件前台入口使用 Token 鉴权，不走后台 CSRF；/app/toolcms/plugins/* 放行
+        // Plugin front-end entries use token auth and skip admin CSRF; allow /app/toolcms/plugins/* through
         if (str_starts_with((string)$request->path(), '/app/toolcms/plugins/')) {
             return $handler($request);
         }
-        // 站外清理缓存只带独立令牌，不依赖后台会话，不走 CSRF
+        // Off-site cache clearing carries only a dedicated token and does not depend on the admin session; it skips CSRF
         if ($request->path() === '/app/toolcms/cache/clear') {
             return $handler($request);
         }
-        // TOOLCMS 独立后台的既有表单尚未统一接入全局 CSRF，登录与安装由控制器单独校验
+        // The existing forms of the standalone TOOLCMS admin are not yet uniformly covered by global CSRF; login and install are validated separately by their controllers
         if (str_starts_with((string)$request->path(), '/app/toolcms/admin')) {
             return $handler($request);
         }
-        // 本地兄弟应用的后台由 LocalAppAdminAuth 统一鉴权；它们沿用各自原有表单，不强制 TOOLCMS CSRF
+        // Sibling local-app admin is uniformly authenticated by LocalAppAdminAuth; they keep their original forms and are not forced onto TOOLCMS CSRF
         if (preg_match('#^/app/[a-z][a-z0-9_]{1,29}/admin(?:/|$)#', (string)$request->path())) {
             return $handler($request);
         }
-        // 内容 API 使用 API Token 鉴权，不走后台 CSRF
+        // Content API uses API Token auth and does not go through admin CSRF
         if (str_starts_with((string)$request->path(), '/api/article/')) {
             return $handler($request);
         }
-        // MCP 使用后台生成的独立 Token 鉴权，不走后台 CSRF
+        // MCP uses an independently generated token for auth and does not go through admin CSRF
         if (str_starts_with((string)$request->path(), '/api_mcp/')) {
             return $handler($request);
         }
-        // 插件自带的前台接口（如在线客服 /livechat/api/*），访客匿名调用，不走后台 CSRF
+        // Plugin front-end APIs (e.g. online chat /livechat/api/*), called anonymously by visitors, skip admin CSRF
         if (str_starts_with((string)$request->path(), '/livechat/')) {
             return $handler($request);
         }

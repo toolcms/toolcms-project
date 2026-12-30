@@ -5,11 +5,11 @@ namespace app\support;
 use Webman\Session\FileSessionHandler as BaseFileSessionHandler;
 
 /**
- * 文件会话处理器。
+ * File session handler.
  *
- * Webman 默认只在进程启动时创建 session 目录。运行中若 runtime/sessions
- * 被手动删除，登录写会话会直接报 Server internal error。这里在每次写入前
- * 再检查一次目录，缺失时自动补建。
+ * By default Webman creates the session directory only when the process starts. If runtime/sessions
+ * is deleted manually while running, login session writes fail with "Server internal error".
+ * This checks the directory again before every write and recreates it when missing.
  */
 class FileSessionHandler extends BaseFileSessionHandler
 {

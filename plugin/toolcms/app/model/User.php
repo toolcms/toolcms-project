@@ -5,8 +5,8 @@ namespace plugin\toolcms\app\model;
 use support\Model;
 
 /**
- * 统一用户账号：前台用户与后台人员共用一张表。
- * 是否拥有后台身份只看角色绑定，不再另设管理员账号表。
+ * Unified user accounts: front-end members and admin staff share one table.
+ * Whether one has an admin identity depends only on role bindings; no separate admin-account table is kept.
  */
 class User extends Model
 {

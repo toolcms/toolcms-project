@@ -5,13 +5,13 @@ namespace plugin\toolcms\app\admin\service;
 use Throwable;
 
 /**
- * 系统清理清单与缓存清理。
+ * System cleanup list and cache cleaning.
  *
- * 分四类：
- * - safe：runtime 可再生成缓存、临时文件、缩略图缓存、未启用编辑器资源、主题源已删除的孤立资源；
- * - theme：仍安装但未启用的主题静态资源，删除后再次启用前需要重新导入主题包；
- * - data：日志和备份，删除不影响前后台运行，但内容不可恢复；
- * - protected：当前启用的主题和编辑器资源，不允许删除。
+ * Four categories:
+ * - safe: regenerable runtime caches, temp files, thumbnail caches, assets of disabled editors, orphaned assets whose theme source was deleted;
+ * - theme: static assets of themes still installed but disabled; after deletion the theme package must be re-imported before re-enabling;
+ * - data: logs and backups; deletion does not affect front-end/back-end operation but content cannot be recovered;
+ * - protected: the currently enabled theme and editor assets, which must not be deleted.
  */
 class CacheService
 {
@@ -23,7 +23,7 @@ class CacheService
     protected static ?string $token = null;
 
     /**
-     * 可清理的 runtime 缓存目录
+     * Cleanable runtime cache directories.
      * @return array<string, array{name:string,note:string,min_age?:int}>
      */
     protected static function runtimeTargets(): array
@@ -66,7 +66,7 @@ class CacheService
     }
 
     /**
-     * 运行数据：删除不影响前后台运行，但内容不可恢复
+     * Runtime data: deletion does not affect front-end/back-end operation, but content cannot be recovered.
      * @return array<string, array{name:string,note:string}>
      */
     protected static function runtimeDataTargets(): array
@@ -84,7 +84,7 @@ class CacheService
     }
 
     /**
-     * 全部缓存与资源条目
+     * All cache and asset entries.
      * @return array<int, array>
      */
     public static function catalog(): array
@@ -225,7 +225,7 @@ class CacheService
     }
 
     /**
-     * 按分组汇总
+     * Aggregate by group.
      * @param array<int, array> $entries
      * @return array{files:int,bytes:int,human:string,count:int}
      */
@@ -246,8 +246,8 @@ class CacheService
     }
 
     /**
-     * 本地应用是否启用。tool_guoxue 等应用不是 TOOLCMS 必装项，
-     * 未安装或 app.enable=false 时不应该出现它们的缓存项。
+     * Whether a local app is enabled. Apps such as tool_guoxue are not required by TOOLCMS,
+     * and when not installed or app.enable=false their cache entries should not appear.
      */
     protected static function localAppEnabled(string $name): bool
     {
@@ -260,7 +260,7 @@ class CacheService
     }
 
     /**
-     * 清理界面勾选的条目
+     * Clean the entries selected in the UI.
      * @param array $ids
      * @return array
      */
@@ -288,7 +288,7 @@ class CacheService
     }
 
     /**
-     * 站外免登录地址只清理安全缓存，不碰未启用主题和正在使用的资源
+     * The login-free external URL only cleans safe caches and does not touch disabled themes or in-use assets.
      * @return array
      */
     public static function clearSafe(): array
@@ -303,7 +303,7 @@ class CacheService
     }
 
     /**
-     * 外部免登录清理地址。令牌保存在 runtime/toolcms/cache-token，不进入源码配置。
+     * External login-free cleanup URL. The token is stored in runtime/toolcms/cache-token and is not placed in source configuration.
      */
     public static function remoteUrl(): string
     {
@@ -315,7 +315,7 @@ class CacheService
     }
 
     /**
-     * 重新生成外部令牌，旧地址立即失效
+     * Regenerate the external token; the old URL becomes invalid immediately.
      */
     public static function rotateToken(): string
     {
@@ -324,7 +324,7 @@ class CacheService
     }
 
     /**
-     * 校验外部清理令牌
+     * Verify the external cleanup token.
      */
     public static function verifyToken(string $token): bool
     {
@@ -337,7 +337,7 @@ class CacheService
     }
 
     /**
-     * 当前外部令牌
+     * Current external token.
      */
     public static function token(): string
     {
@@ -423,14 +423,14 @@ class CacheService
                 } else {
                     self::clearPath($entry['path'], $files, $bytes, $failed);
                 }
-                // 主题/编辑器资源按主题或插件单独成目录，清空后把空目录也移除；
-                // runtime 根目录保留，避免框架下次写入时还要重新判断路径。
+                // Theme/editor assets are placed in separate directories per theme or plugin; after clearing, remove the empty directories too;
+                // Keep the runtime root directory to avoid the framework re-checking the path on the next write.
                 if (!str_starts_with($entry['id'], 'runtime:') && is_dir($entry['path'])) {
                     self::rmdirWithRetry($entry['path']);
                 }
             }
 
-            // 当前 worker 里国学插件的内存缓存一并失效；其它 worker 会按 stamp 文件自动失效
+            // Also invalidate the in-memory cache of the guoxue plugin in the current worker; other workers invalidate automatically via the stamp file.
             if (self::localAppEnabled('tool_guoxue')) {
                 if (function_exists('gx_setting_cache_clear')) {
                     @gx_setting_cache_clear();
@@ -480,7 +480,7 @@ class CacheService
     }
 
     /**
-     * 站点根地址：优先全局字段 domain，未填写时使用当前请求域名
+     * Site root URL: prefer the global field domain; when empty, use the current request host.
      */
     protected static function baseUrl(): string
     {
@@ -510,7 +510,7 @@ class CacheService
     }
 
     /**
-     * 并发清理只允许一个执行，避免后台和外部 URL 同时删同一批目录。
+     * Concurrent cleanup allows only one execution, preventing the admin UI and an external URL from deleting the same batch of directories simultaneously.
      * @return resource|null
      */
     protected static function acquireLock()
@@ -561,7 +561,7 @@ class CacheService
     }
 
     /**
-     * 只删除修改时间早于 cutoff 的文件/目录，避免清掉正在写入的上传分片。
+     * Delete only files/directories whose mtime is earlier than cutoff, avoiding removal of upload chunks currently being written.
      */
     protected static function clearPathOlderThan(
         string $path,

@@ -7,15 +7,15 @@ use support\Db;
 use support\Model;
 
 /**
- * @property integer $id 主键(主键)
- * @property string $name 标签名称
- * @property string $slug 标签别名
- * @property string $description 标签描述
- * @property integer $count 文章数量
- * @property integer $status 状态 0隐藏 1显示
- * @property integer $sort 排序值
- * @property string $created_at 创建时间
- * @property string $updated_at 更新时间
+ * @property integer $id Primary key (primary key)
+ * @property string $name Tag name
+ * @property string $slug Tag alias
+ * @property string $description Tag description
+ * @property integer $count Number of articles
+ * @property integer $status Status 0 hidden 1 visible
+ * @property integer $sort Sort value
+ * @property string $created_at Created time
+ * @property string $updated_at Updated time
  */
 class Tag extends Model
 {
@@ -39,11 +39,11 @@ class Tag extends Model
     protected $primaryKey = 'id';
 
     /**
-     * 标签前台链接：/{标签前缀}/{key}/；应用模式下加 /app/toolcms 前缀。
+     * Front-end tag URL: /{tagPrefix}/{key}/; in app mode the /app/toolcms prefix is added.
      *
-     * key 由 routing.tag_key 决定：
-     *   slug（默认）/ id / name；对应项缺失时按 slug → id → 参数页的顺序回退，
-     *   保证只要标签存在就有一个可访问的规范地址。
+     * key is determined by routing.tag_key:
+     *   slug (default) / id / name; when a corresponding item is missing it falls back in the order slug -> id -> parameter page,
+     *   ensuring that as long as the tag exists it has an accessible canonical URL.
      * @return string
      */
     public function link(): string
@@ -58,7 +58,7 @@ class Tag extends Model
 
         if ($mode === 'name') {
             $name = trim((string) ($this->name ?? ''));
-            // 名称里带 / 无法落在单段路径中，回退到别名
+            // A name containing "/" cannot live in a single path segment; fall back to the alias
             if ($name !== '' && strpos($name, '/') === false) {
                 return toolcms_front_url($base . rawurlencode($name) . '/');
             }
@@ -77,7 +77,7 @@ class Tag extends Model
     }
 
     /**
-     * 可批量赋值的属性
+     * Mass-assignable attributes
      *
      * @var array
      */
@@ -86,10 +86,10 @@ class Tag extends Model
     ];
 
     /**
-     * 前台可见标签：标签启用，且至少关联一篇前台可见内容。
+     * Front-end visible tags: the tag is enabled and associated with at least one front-end visible piece of content.
      *
-     * 内容按模型分表，标签关联表带 model_key，因此这里逐模型检查，
-     * 不再只查默认文章表，否则只挂在新模型内容上的标签会被误判为 404。
+     * Content is split into per-model tables and the tag-association table carries model_key, so this checks model by model;
+     * it no longer queries only the default article table, otherwise tags attached solely to new-model content are misjudged as 404.
      *
      * @param \support\Model|\Illuminate\Database\Eloquent\Builder $query
      * @return mixed
@@ -138,7 +138,7 @@ class Tag extends Model
     }
 
     /**
-     * 给标签集合补上跨模型的可见内容数，供模板的 articles_count 使用。
+     * Add cross-model visible content counts to a tag collection, for the template's articles_count.
      *
      * @param iterable $tags
      */
@@ -205,7 +205,7 @@ class Tag extends Model
     }
 
     /**
-     * 与标签关联的文章
+     * Articles associated with the tag
      */
     public function articles()
     {

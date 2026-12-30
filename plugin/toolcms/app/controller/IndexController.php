@@ -25,14 +25,14 @@ class IndexController
     protected $noNeedLogin = '*';
 
     /**
-     * 通用文章列表（全部通过参数控制）
-     * 支持参数：category_id, tag_id, keyword, is_top, is_recommend, status, page, limit
+     * Generic article list (all behavior controlled via parameters).
+     * Supported params: category_id, tag_id, keyword, is_top, is_recommend, status, page, limit
      * @param Request $request
      * @return Response
      */
     public function list(Request $request): Response
     {
-        // 搜索统一走干净地址 /search/{关键词}/：?keyword= 形式 301 过去
+        // Search always uses the clean URL /search/{keyword}/: the ?keyword= form 301 redirects there.
         $keyword = trim((string) $request->get('keyword', ''));
         if ($keyword !== '') {
             $page = (int) $request->get('page', 1);
@@ -42,7 +42,7 @@ class IndexController
             );
         }
 
-        // 首页设在根域名时，/app/toolcms/list 统一到 /（分页到 /page/{num}/）
+        // When the home page is served at the root domain, /app/toolcms/list is unified to / (pagination moves to /page/{num}/).
         if (config('plugin.toolcms.routing.home_mode', 'app') === 'root'
             && trim((string) $request->path(), '/') === 'app/toolcms/list'
             && !$request->get('category_id') && !$request->get('tag_id') && !$request->get('keyword')
@@ -55,7 +55,7 @@ class IndexController
     }
 
     /**
-     * 首页分页 /page/{页码}/（首页设在根域名时使用）
+     * Home page pagination /page/{page}/ (used when the home page is served at the root domain).
      * @param Request $request
      * @param string $page
      * @return Response
@@ -66,7 +66,7 @@ class IndexController
         if ($pageNum < 1) {
             $pageNum = 1;
         }
-        // /page/1/ 规范到 /
+        // Canonicalize /page/1/ to /
         if ($pageNum === 1 && config('plugin.toolcms.routing.enable_301', true)) {
             return redirect('/', 301);
         }
@@ -74,7 +74,7 @@ class IndexController
     }
 
     /**
-     * 标签页 /{标签前缀}/{标签别名}/
+     * Tag page /{tag-prefix}/{tag-slug}/
      * @param Request $request
      * @param string $tagSlug
      * @return Response
@@ -85,7 +85,7 @@ class IndexController
     }
 
     /**
-     * 标签分页 /{标签前缀}/{标签别名}/page/{页码}/
+     * Tag pagination /{tag-prefix}/{tag-slug}/page/{page}/
      * @param Request $request
      * @param string $tagSlug
      * @param string $page
@@ -97,7 +97,7 @@ class IndexController
     }
 
     /**
-     * 标签页渲染（分页参数由路由传入，避免可选参数影响控制器注入）
+     * Render the tag page (pagination params come from the route, avoiding optional params affecting controller injection).
      */
     private function doTag(Request $request, string $tagSlug, ?string $page): Response
     {
@@ -107,14 +107,14 @@ class IndexController
         if (!$tag) {
             return $this->notFound($request);
         }
-        // renderPathPage 会把非规范地址 301 到 $tag->link()
+        // renderPathPage 301-redirects non-canonical URLs to $tag->link().
         return $this->renderPathPage($request, $tag->link(), $page, null, $tag);
     }
 
     /**
-     * 按 tag_key 指定的方式查标签
-     * @param string $key 路由里的标签段（别名 / ID / 名称）
-     * @param string $mode routing.tag_key：slug | id | name
+     * Look up a tag according to the mode specified by tag_key.
+     * @param string $key Tag segment in the route (slug / ID / name).
+     * @param string $mode routing.tag_key: slug | id | name
      * @return Tag|null
      */
     private function findTag(string $key, string $mode): ?Tag
@@ -132,10 +132,10 @@ class IndexController
     }
 
     /**
-     * 栏目/标签页地址规范化：分页统一走 /page/{num}/，?page= 与缺尾斜杠都 301 过去
+     * Canonicalize category/tag page URLs: pagination always uses /page/{num}/; both ?page= and a missing trailing slash 301 redirect there.
      * @param Request $request
-     * @param string $baseLink 栏目或标签的规范地址（以 / 结尾）
-     * @param string|null $page 路由里的页码
+     * @param string $baseLink Canonical URL of the category or tag (ending with /).
+     * @param string|null $page Page number from the route.
      * @param ContentCategory|null $category
      * @param Tag|null $tag
      * @return Response
@@ -159,7 +159,7 @@ class IndexController
     }
 
     /**
-     * 分类栏目页 /{分类别名}/
+     * Category page /{category-slug}/
      * @param Request $request
      * @param string $catSlug
      * @return Response
@@ -170,7 +170,7 @@ class IndexController
     }
 
     /**
-     * 栏目分页 /{分类别名}/page/{页码}/
+     * Category pagination /{category-slug}/page/{page}/
      * @param Request $request
      * @param string $catSlug
      * @param string $page
@@ -182,7 +182,7 @@ class IndexController
     }
 
     /**
-     * 栏目页渲染（分页参数由路由传入，避免可选参数影响控制器注入）
+     * Render the category page (pagination params come from the route, avoiding optional params affecting controller injection).
      */
     private function doCategory(Request $request, string $catSlug, ?string $page): Response
     {
@@ -192,15 +192,15 @@ class IndexController
         if (!$category) {
             return $this->notFound($request);
         }
-        // renderPathPage 会把非规范地址 301 到 $category->link()
-        // 栏目绑定了外部域名 / URL 时不再按当前请求路径强跳，避免跨域 301 循环
+        // renderPathPage 301-redirects non-canonical URLs to $category->link().
+        // When a category is bound to an external domain/URL, do not force a redirect based on the current request path, avoiding cross-domain 301 loops.
         return $this->renderPathPage($request, $category->link(), $page, $category, null, ContentBinding::hasDomain($category->domain));
     }
 
     /**
-     * 按 category_key 指定的方式查栏目
-     * @param string $key 路由里的栏目段（别名 / ID）
-     * @param string $mode routing.category_key：slug | id
+     * Look up a category according to the mode specified by category_key.
+     * @param string $key Category segment in the route (slug / ID).
+     * @param string $mode routing.category_key: slug | id
      * @return ContentCategory|null
      */
     private function findCategory(string $key, string $mode)
@@ -221,7 +221,7 @@ class IndexController
     }
 
     /**
-     * 分类下的文章详情 /{栏目地址}/{文章别名}.html
+     * Article detail under a category /{category-path}/{article-slug}.html
      * @param Request $request
      * @param string $catSlug
      * @param string $key
@@ -246,7 +246,7 @@ class IndexController
     }
 
     /**
-     * 按别名查内容；传入模型时只查该模型，否则默认文章模型。
+     * Find content by slug; when a model is passed, search only that model, otherwise default to the article model.
      * @param string $key
      * @param string|null $modelKey
      * @return ContentRecord|null
@@ -264,7 +264,7 @@ class IndexController
     }
 
     /**
-     * 直接详情地址不带模型时，依次在已启用模型里按 slug 查找。
+     * When a direct detail URL carries no model, look up the slug across enabled models in order.
      */
     private function findArticleAcrossModels(string $key): ?ContentRecord
     {
@@ -285,7 +285,7 @@ class IndexController
     }
 
     /**
-     * 列表渲染（分类页与参数页共用）
+     * Render the list (shared by category pages and parameter pages).
      * @param Request $request
      * @param ContentCategory|null $activeCategory
      * @return Response
@@ -319,7 +319,7 @@ class IndexController
         $articleTotal = 0;
 
         if ($aggregate) {
-            // 全站搜索跨全部启用模型；站点首页按 home_models 聚合，先算各模型命中数，再按模型顺序切片。
+            // Site-wide search spans all enabled models; the home page aggregates by home_models, computing per-model hit counts first, then slicing in model order.
             $offset = ($page - 1) * $limit;
             $remaining = $limit;
             foreach ($aggregateModels as $aggregateKey) {
@@ -376,7 +376,7 @@ class IndexController
                 });
             }
 
-            // TOOLCMS 插件扩展：列表查询、分页地址可在本文过滤/改写入参（筛选插件、地区插件等）
+            // TOOLCMS plugin extension: list queries and pagination URLs can be filtered/rewritten here before output (filter plugins, region plugins, etc.).
             $query = Hook::filter('toolcms.front.list.query', $query, $request, $categoryId, $tagId);
 
             $articles = $query->orderBy('is_top', 'desc')
@@ -386,11 +386,11 @@ class IndexController
             $articleTotal = $articles->total();
         }
 
-        // 计算每篇文章的封面：文章缩略图 > 文章内容第一张图 > 分类缩略图；都没有则为空（前台不显示图）
+        // Resolve the cover for each article: article thumbnail > first image in the article body > category thumbnail; empty when none exists (no image shown on the front end).
         $this->decorateArticles($articles);
 
         if ($keyword !== '') {
-            // 搜索结果分页：/search/{关键词}/page/{页码}/（应用模式下加 /app/toolcms 前缀）
+            // Search results pagination: /search/{keyword}/page/{page}/ (with the /app/toolcms prefix in app mode).
             $pageUrl = $this->frontBase() . '/search/' . rawurlencode($keyword) . '/page/(:num)/';
         } elseif ($activeTag && trim((string) $activeTag->slug) !== '') {
             $pageUrl = $activeTag->link() . 'page/(:num)/';
@@ -403,7 +403,7 @@ class IndexController
             $pageUrl = '/app/toolcms/list?page=(:num)' . ($params ? '&' . http_build_query($params) : '');
         }
 
-        // 插件补充分页地址（如筛选参数、地区参数），确保翻页不丢条件
+        // Plugins append pagination URLs (e.g. filter/region params) so paging does not drop conditions.
         $pageUrl = Hook::filter('toolcms.front.list.page_url', $pageUrl, $request, $categoryId, $tagId);
 
         $paginator = new Paginator(
@@ -420,7 +420,7 @@ class IndexController
             }])
             ->get();
         $categoryTree = $this->buildCategoryTree($categories);
-        // 列表页栏目切换：分类页显示同级栏目，其他列表页显示顶级栏目
+        // Category switching on list pages: category pages show sibling categories; other list pages show top-level categories.
         $listParentId = $activeCategory ? (int) ($activeCategory->parent_id ?? 0) : 0;
         $categorySiblings = $categories->filter(function ($item) use ($listParentId) {
             return (int) ($item->parent_id ?? 0) === $listParentId;
@@ -436,7 +436,7 @@ class IndexController
             ->get();
         Tag::applyContentCounts($tags);
 
-        // 页面标题和侧边栏提示自动化
+        // Automate page titles and sidebar hints.
         $title = '文章列表';
         $metaTitle = '';
         $sidebarTitle = '筛选条件';
@@ -444,7 +444,7 @@ class IndexController
         $category = null;
         $categoryCover = null;
         $tag = null;
-        // 统一列表页的动态字段：标题 / 简介 / 头像或缩略图 / 数量 / 面包屑，模板 list.php 不再按页面类型分叉
+        // Normalize dynamic fields for list pages: title / summary / avatar or thumbnail / count / breadcrumb; list.php no longer branches by page type.
         $listKind = 'list';
         $listTitle = '文章列表';
         $listDescription = '';
@@ -459,7 +459,7 @@ class IndexController
             $title = ($category ? $category->name : '分类') . ' - 文章列表';
             $metaTitle = $category ? $category->name : '';
             $sidebarContent[] = '分类：' . ($category ? $category->name : $categoryId);
-            // 分类封面：分类缩略图优先；分类没传图时回退到分类下文章的图（文章缩略图或文中首图）；都没有则不显示
+            // Category cover: category thumbnail first; when the category has no image, fall back to images of articles under it (article thumbnail or first body image); show none when all are missing.
             if ($category && $category->thumb) {
                 $categoryCover = $category->thumb;
             } else {
@@ -512,11 +512,11 @@ class IndexController
             ];
         }
 
-        // 首页（含根域名首页）才走 hero 版式，其余全部走行式列表
+        // Only the home page (including the root-domain home) uses the hero layout; every other page uses the row-based list.
         $currentPath = '/' . trim((string) $request->path(), '/');
         $isHome = !$categoryId && !$tagId && $keyword === ''
             && in_array($currentPath, ['/', '/app/toolcms'], true);
-        // 站群目录模式：/prefix/ 与 /prefix/app/toolcms/ 也属于分站首页
+        // Site-group directory mode: /prefix/ and /prefix/app/toolcms/ also count as sub-site home pages.
         $isHome = (bool) Hook::filter('toolcms.front.is_home', $isHome, $request);
 
         $baseTheme = ThemeService::active();
@@ -530,7 +530,7 @@ class IndexController
         }
         [$renderTheme, $template] = ThemeService::resolveContentTemplate($defaultTemplate, $activeCategory->theme ?? '', $baseTheme);
         $themeBase = ThemeService::base($renderTheme);
-        // 栏目绑定域名时，canonical 指向绑定域名下的绝对地址
+        // When a category is bound to a domain, canonical points to the absolute URL under that bound domain.
         $canonical = null;
         if ($activeCategory && ContentBinding::hasDomain($activeCategory->domain)) {
             $canonical = $activeCategory->link();
@@ -538,8 +538,8 @@ class IndexController
                 $canonical = rtrim($canonical, '/') . '/page/' . $page . '/';
             }
         }
-        // 主题引擎由 theme.php 的 engine 决定：Blade 主题走 view()，Smarty 语法主题走 SmartyTemplate
-        // toolcms.front.list.data：插件可在渲染前追加/修改模板变量（如侧栏模块、广告位）
+        // The theme engine is determined by theme.php's engine: Blade themes use view(); Smarty-syntax themes use SmartyTemplate.
+        // toolcms.front.list.data: plugins may append/modify template variables before rendering (e.g. sidebar widgets, ad slots).
         $data = Hook::filter('toolcms.front.list.data', [
             'themeBase' => $themeBase,
             'canonical' => $canonical,
@@ -573,12 +573,12 @@ class IndexController
             'category' => $category,
             'categoryCover' => $categoryCover,
         ], $request);
-        // 首页走 index/index，列表页走 index/list；内容 theme 可在当前主题内换模板，也可切到其他已安装主题
+        // The home page uses index/index, list pages use index/list; the content theme can swap templates within the current theme or switch to another installed theme.
         return ThemeService::render($template, $data, $renderTheme);
     }
 
     /**
-     * 批量补文章封面：缩略图 > 正文首图 > 分类缩略图
+     * Batch fill article covers: thumbnail > first image in body > category thumbnail.
      * @param iterable $articles
      * @return void
      */
@@ -598,7 +598,7 @@ class IndexController
     }
 
     /**
-     * 从 Markdown/HTML 内容中提取第一张图片的 URL
+     * Extract the URL of the first image from Markdown/HTML content.
      * @param string|null $content
      * @return string|null
      */
@@ -607,11 +607,11 @@ class IndexController
         if (!$content) {
             return null;
         }
-        // Markdown 图片：![alt](url "title")
+        // Markdown image: ![alt](url "title")
         if (preg_match('/!\[[^\]]*\]\(\s*(\S+?)\s*(\s+"[^"]*")?\)/', $content, $matches)) {
             return $matches[1];
         }
-        // HTML 图片：<img src="url">
+        // HTML image: <img src="url">
         if (preg_match('/<img[^>]+src=["\']([^"\']+)["\']/i', $content, $matches)) {
             return $matches[1];
         }
@@ -619,20 +619,20 @@ class IndexController
     }
 
     /**
-     * 文章详情
+     * Article detail.
      * @param Request $request
-     * @param string $key 文章 slug，可带后缀
+     * @param string $key Article slug, may include a suffix.
      * @return Response
      */
     public function detail(Request $request, string $key, ?ContentRecord $article = null): Response
     {
         $rawKey = (string) $key;
-        // 路由参数可能是编码形式，先解码（对已解码的字符串无副作用）
+        // Route params may be URL-encoded; decode first (no side effect on already-decoded strings).
         $rawKey = urldecode($rawKey);
         $suffix = (string) config('plugin.toolcms.routing.article_suffix', '.html');
         $clean = $suffix !== '' && substr($rawKey, -strlen($suffix)) === $suffix ? substr($rawKey, 0, -strlen($suffix)) : $rawKey;
 
-        // 按 slug 精确匹配；分类路由已给出模型上下文
+        // Exact match by slug; the category route already provides the model context.
         if ($article === null) {
             $article = $this->findArticleAcrossModels($clean);
         }
@@ -641,14 +641,14 @@ class IndexController
             return $this->notFound($request);
         }
         $modelKey = $article->modelKey() ?: ModelService::DEFAULT_KEY;
-        // 主题评论表单可直接取用，避免多模型下只按 article_id 混淆
+        // The theme comment form can be reused directly; avoid mixing article_id across multiple models.
         $article->setAttribute('model_key', $modelKey);
 
-        // 前台只展示启用状态的标签，隐藏的标签不显示
+        // The front end shows only enabled tags; hidden tags are not displayed.
         $article->setRelation('tags', $article->tags()->where('status', 1)->get());
 
-        // 统一到规范地址（/{分类别名}/{文章别名}.html），其他写法 301 过去（可在后台关闭跳转）
-        // 文章或所属栏目绑定了域名时跳过路径跳转，避免跨域 301 循环
+        // Canonical URL (/{category-slug}/{article-slug}.html); other forms 301 redirect here (the redirect can be disabled in the admin).
+        // Skip path redirects when the article or its category is bound to a domain, avoiding cross-domain 301 loops.
         $boundDomain = ContentBinding::hasDomain($article->domain)
             || ($article->category && ContentBinding::hasDomain($article->category->domain));
         $canonical = $article->link();
@@ -661,7 +661,7 @@ class IndexController
 
         $id = (int) $article->id;
 
-        // 检查用户是否收藏了该文章
+        // Check whether the user has favorited this article.
         $article->is_favorite = false;
         if (session('user') && class_exists('\plugin\toolcms\app\model\UserLike')) {
             $article->is_favorite = \plugin\toolcms\app\model\UserLike::where('user_id', session('user.id'))
@@ -670,10 +670,10 @@ class IndexController
                 ->exists();
         }
 
-        // 更新浏览量
+        // Increment the view count.
         $article->increment('views');
 
-        // 记录用户浏览历史
+        // Record the user's browsing history.
         if (session('user')) {
             UserHistory::updateOrCreate(
                 ['user_id' => session('user.id'), 'model_key' => $modelKey, 'article_id' => $id],
@@ -681,7 +681,7 @@ class IndexController
             );
         }
 
-        // 获取相关文章：优先同标签随机 6 篇，不足时用同分类随机补齐
+        // Fetch related articles: prefer 6 random posts sharing tags; fill the remainder with random posts from the same category.
         $articleTags = $article->getRelation('tags');
         $tagIds = [];
         if ($articleTags && is_iterable($articleTags)) {
@@ -717,7 +717,7 @@ class IndexController
         }
         $this->decorateArticles($relatedArticles);
 
-        // 获取最新发布：与原版详情侧栏一致，取最新 9 篇
+        // Latest published: keep the same 9 most recent items as the original detail sidebar.
         $latestArticles = $article->newQuery()->visible()
             ->with('category')
             ->orderBy('id', 'desc')
@@ -725,7 +725,7 @@ class IndexController
             ->get();
         $this->decorateArticles($latestArticles);
 
-        // 上一篇 / 下一篇：同分类内按 id 相邻（id 越大越新）
+        // Previous / next article: adjacent by id within the same category (larger id = newer).
         $siblingBase = $article->newQuery()->visible();
         if ((int) $article->category_id > 0) {
             $siblingBase->where('category_id', $article->category_id);
@@ -733,7 +733,7 @@ class IndexController
         $prevArticle = (clone $siblingBase)->where('id', '<', $id)->orderBy('id', 'desc')->first();
         $nextArticle = (clone $siblingBase)->where('id', '>', $id)->orderBy('id', 'asc')->first();
 
-        // 获取分类列表，并统计文章数量
+        // Get the category list and count articles for each category.
         $categories = ContentCategory::forModel($modelKey)->newQuery()->where('status', 1)
             ->orderBy('sort', 'desc')
             ->withCount(['articles' => function ($query) {
@@ -741,7 +741,7 @@ class IndexController
             }])
             ->get();
         $categoryTree = $this->buildCategoryTree($categories);
-        // 详情侧栏“栏目分类”按原版显示同级栏目，而不是整棵树
+        // The detail sidebar "category" block shows sibling categories like the original, not the whole tree.
         $articleCategory = $article->category;
         $siblingParentId = (int) ($articleCategory->parent_id ?? 0);
         $categorySiblings = $categories->filter(function ($item) use ($siblingParentId) {
@@ -753,13 +753,13 @@ class IndexController
             })->values();
         }
 
-        // 获取标签列表，并统计文章数量
+        // Get the tag list and count articles for each tag.
         $tags = Tag::visible()
             ->orderBy('sort', 'desc')
             ->get();
         Tag::applyContentCounts($tags);
 
-        // 获取文章评论（如有评论功能，可根据实际情况调整）
+        // Get article comments (adjust as needed if the comment feature is enabled).
         $comments = Comment::where('article_id', $id)
             ->where('model_key', $modelKey)
             ->where('status', 1)
@@ -767,13 +767,13 @@ class IndexController
             ->with(['replies'])
             ->orderBy('id', 'desc')
             ->get();
-        // 获取这个文章，用户点赞过的所有的评论id
+        // Fetch all comment IDs liked by the current user for this article.
         $liked_comments = \plugin\toolcms\app\model\CommentLike::where('user_id', session('user.id'))
             ->where('article_id', $id)
             ->pluck('comment_id')
             ->toArray();
         // dump($liked_comments);
-        // 作者页链接统一用用户名，没有用户名时回退用户 ID
+        // Author page links always use the username; fall back to the user ID when no username exists.
         $authorKey = trim((string) ($article->user->username ?? ''));
         if ($authorKey === '') {
             $authorKey = (string) $article->user_id;
@@ -789,7 +789,7 @@ class IndexController
         }
         [$renderTheme, $template] = ThemeService::resolveContentTemplate($defaultTemplate, $article->theme ?? '', $baseTheme);
         $themeBase = ThemeService::base($renderTheme);
-        // toolcms.front.detail.data：插件可在渲染前修改文章页变量（如追加相关推荐、版权声明）
+        // toolcms.front.detail.data: plugins may modify article page variables before rendering (e.g. append related posts or a copyright notice).
         $data = Hook::filter('toolcms.front.detail.data', [
             'themeBase' => $themeBase,
             'canonical' => $boundDomain ? $canonical : null,
@@ -817,12 +817,12 @@ class IndexController
                 ['name' => (string) $article->title, 'url' => ''],
             ],
         ], $request);
-        // 平铺主题用 article.php；旧主题没有该模板时继续用 index/detail
+        // Flat themes use article.php; older themes without that template keep using index/detail.
         return ThemeService::render($template, $data, $renderTheme);
     }
 
     /**
-     * 单页详情（关于我们、联系方式等）
+     * Single page detail (About Us, Contact, etc.).
      * @param Request $request
      * @param string $slug
      * @return Response
@@ -840,8 +840,8 @@ class IndexController
             return $this->notFound($request);
         }
 
-        // 统一到规范地址：根域名模式 /别名.html，应用模式 /app/toolcms/别名.html
-        // 绑定域名时跳过路径跳转，避免跨域 301 循环
+        // Canonical URL: root-domain mode /alias.html; app mode /app/toolcms/alias.html.
+        // Skip path redirects when a domain is bound, avoiding cross-domain 301 loops.
         $boundDomain = ContentBinding::hasDomain($page->domain);
         $canonical = $page->link();
         $currentPath = '/' . ltrim((string) $request->path(), '/');
@@ -852,7 +852,7 @@ class IndexController
         $id = (int) $page->id;
         $pageFields = FieldService::values('page', $id);
 
-        // 前台自定义字段：图片/文件输出 HTML，其余输出已映射选项名称的纯文本
+        // Front-end custom fields: image/file fields output HTML; the rest output plain text with mapped option labels.
         $pageFieldRows = [];
         foreach (FieldService::fields('page') as $field) {
             $text = toolcms_field_text('page', $id, (string) $field->name);
@@ -885,7 +885,7 @@ class IndexController
             ->get();
         Tag::applyContentCounts($tags);
 
-        // 单页侧栏的「热门文章」
+        // "Popular articles" block in the single-page sidebar.
         $articles = Article::visible()
             ->orderBy('views', 'desc')
             ->orderBy('id', 'desc')
@@ -916,8 +916,8 @@ class IndexController
     }
 
     /**
-     * 搜索表单入口 /search?keyword=xxx：跳到规范的 /search/{关键词}/
-     * 这样模板里的搜索框可以继续用普通 GET 表单，不依赖 JS。
+     * Search form entry /search?keyword=xxx: redirect to the canonical /search/{keyword}/.
+     * This lets the search box in templates keep using a plain GET form without JS.
      * @param Request $request
      * @return Response
      */
@@ -935,7 +935,7 @@ class IndexController
     }
 
     /**
-     * 搜索结果页 /search/{keyword}/
+     * Search results page /search/{keyword}/
      * @param Request $request
      * @param string $keyword
      * @return Response
@@ -946,7 +946,7 @@ class IndexController
     }
 
     /**
-     * 搜索结果分页 /search/{keyword}/page/{页码}/
+     * Search results pagination /search/{keyword}/page/{page}/
      * @param Request $request
      * @param string $keyword
      * @param string $page
@@ -958,7 +958,7 @@ class IndexController
     }
 
     /**
-     * 搜索页渲染：地址规范化 + 交给 renderList（与分类/标签/作者共用 list.php）
+     * Render the search page: canonicalize the URL and delegate to renderList (shares list.php with category/tag/author pages).
      */
     private function doSearch(Request $request, string $keyword, ?string $page): Response
     {
@@ -979,7 +979,7 @@ class IndexController
     }
 
     /**
-     * 作者页 /author/{用户名}/
+     * Author page /author/{username}/
      * @param Request $request
      * @param string $authorKey
      * @return Response
@@ -990,7 +990,7 @@ class IndexController
     }
 
     /**
-     * 作者页分页 /author/{用户名}/page/{页码}/
+     * Author pagination /author/{username}/page/{page}/
      * @param Request $request
      * @param string $authorKey
      * @param string $page
@@ -1002,7 +1002,7 @@ class IndexController
     }
 
     /**
-     * 作者页渲染：作者资料 + 该作者已发布文章
+     * Render the author page: author profile plus the articles published by that author.
      */
     private function doAuthor(Request $request, string $authorKey, ?string $page): Response
     {
@@ -1010,7 +1010,7 @@ class IndexController
         if ($key === '') {
             return $this->notFound($request);
         }
-        // 作者主键是用户名
+        // The author primary key is the username.
         $user = User::where('username', $key)->first();
         if (!$user) {
             return $this->notFound($request);
@@ -1025,14 +1025,14 @@ class IndexController
         if ($pageNum < 1) {
             $pageNum = 1;
         }
-        // 作者页地址固定用用户名，/author/{id}/ 访问时 301 到用户名地址
+        // Author page URLs always use the username; /author/{id}/ 301-redirects to the username URL.
         $canonical = $this->frontBase() . $authorPath . ($pageNum > 1 ? 'page/' . $pageNum . '/' : '');
         $current = '/' . ltrim((string) $request->path(), '/');
         if (urldecode($current) !== urldecode($canonical)) {
             return redirect($canonical, 301);
         }
 
-        // 作者页与搜索/分类/标签共用 list.php，靠 $list* 变量区分
+        // Author pages share list.php with search/category/tag pages; the $list* variables distinguish them.
         $limit = 10;
         $articles = Article::visible()
             ->where('user_id', $uid)
@@ -1095,7 +1095,7 @@ class IndexController
     }
 
     /**
-     * 全部标签页 /tags/
+     * All-tags page /tags/
      * @param Request $request
      * @return Response
      */
@@ -1128,7 +1128,7 @@ class IndexController
     }
 
     /**
-     * 前台地址前缀：首页设在根域名时为空，否则为 /app/toolcms
+     * Front-end URL prefix: empty when the home page is served at the root domain, otherwise /app/toolcms.
      * @return string
      */
     protected function frontBase(): string
@@ -1137,7 +1137,7 @@ class IndexController
     }
 
     /**
-     * 前台 404：主题有 404 就渲染，否则返回纯文本 404
+     * Front-end 404: render the theme 404 template when available, otherwise return plain-text 404.
      * @param Request $request
      * @return Response
      */
@@ -1168,13 +1168,13 @@ class IndexController
                 return $resp->withStatus(404, 'Not Found');
             }
         } catch (\Throwable $e) {
-            // 主题模板出错时退回纯文本，避免 404 页面再触发 500
+            // Fall back to plain text when a theme template fails, so a 404 page does not trigger a second 500.
         }
         return response('404 Not Found', 404);
     }
 
     /**
-     * 构建分类树
+     * Build the category tree.
      * @param $categories
      * @param int $parentId
      * @return array

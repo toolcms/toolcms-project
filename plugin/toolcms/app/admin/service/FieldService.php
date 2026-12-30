@@ -10,17 +10,17 @@ use plugin\toolcms\app\service\PinyinHelper;
 use support\Db;
 
 /**
- * 字段：读取、渲染表单、保存取值
+ * Fields: read, render forms, save values.
  *
- * 约定：
- * - 表单控件统一使用 f_{字段标识} 作为 name
- * - 多值字段（多选/多图/多文件/多项文本）以 JSON 数组存进 toolcms_field_values.value
- * - 渲染出的控件由 renderScript() 的统一脚本初始化，页面提交前需调用 window.ToolcmsFields.sync()
+ * Conventions:
+ * - Form controls uniformly use f_{field identifier} as name.
+ * - Multi-value fields (multi-select/multi-image/multi-file/multi-line text) are stored as a JSON array in toolcms_field_values.value.
+ * - Rendered controls are initialized by the unified script in renderScript(); window.ToolcmsFields.sync() must be called before form submission.
  */
 class FieldService
 {
     /**
-     * 某对象的启用字段
+     * Enabled fields of an object.
      * @param string $object
      * @return Field[]
      */
@@ -40,7 +40,7 @@ class FieldService
     }
 
     /**
-     * 某对象的全部字段（含停用）
+     * All fields of an object (including disabled ones).
      * @param string $object
      * @return Field[]
      */
@@ -56,10 +56,10 @@ class FieldService
     }
 
     /**
-     * 某对象启用中的全部字段（含原生表字段的显示记录）
+     * All enabled fields of an object (including display records of native table fields).
      *
-     * 表单只渲染自定义字段，但唯一校验、默认值填充和列表展示
-     * 需要把 title、slug、views 这类原生表字段也算进来。
+     * The form renders only custom fields, but uniqueness validation, default-value filling and list display
+     * need to also count native table fields such as title, slug and views.
      *
      * @param string $object
      * @return Field[]
@@ -78,7 +78,7 @@ class FieldService
     }
 
     /**
-     * 在后台列表中展示的字段
+     * Fields shown in the admin list.
      *
      * @param string $object
      * @return Field[]
@@ -94,7 +94,7 @@ class FieldService
     }
 
     /**
-     * 列表字段的精简信息，传给列表页拼表头
+     * Slim information of list fields, passed to the list page to build table headers.
      *
      * @param string $object
      * @return array<int, array>
@@ -115,10 +115,10 @@ class FieldService
     }
 
     /**
-     * 各对象后台列表里原本就固定展示的原生字段
+     * Native fields originally fixed to display in each object's admin list.
      *
-     * 这些字段即使还没有 toolcms_fields 影子记录，也应默认视为“列表显示”；
-     * 自定义字段或不在列表里的原生字段默认为隐藏。
+     * Even without a toolcms_fields shadow record, these fields should default to "shown in list";
+     * custom fields or native fields not in the list default to hidden.
      *
      * @param string $object
      * @return array<int, string>
@@ -141,9 +141,9 @@ class FieldService
     }
 
     /**
-     * 原生字段在新增/编辑表单里的显示状态
+     * Display state of native fields in the add/edit form.
      *
-     * 没有保存过字段配置的原生字段默认展示；字段被禁用或标记 hidden 后才隐藏。
+     * Native fields without saved field configuration are shown by default; they are hidden only after being disabled or marked hidden.
      *
      * @param string $object
      * @return array<string, int>
@@ -170,9 +170,9 @@ class FieldService
     }
 
     /**
-     * 原生字段在新增/编辑表单里的必填状态
+     * Required state of native fields in the add/edit form.
      *
-     * 有字段配置时以「必填」开关为准，没有配置时按数据库列是否可为空判断。
+     * With field configuration, the "required" switch takes precedence; without configuration, it is judged by whether the database column is nullable.
      *
      * @param string $object
      * @return array<string, int>
@@ -205,9 +205,9 @@ class FieldService
     }
 
     /**
-     * 新增/编辑表单里各字段的排序映射
+     * Sort-order map of fields in the add/edit form.
      *
-     * 键名和表单控件名一致：原生字段用列名，自定义字段用 f_ 前缀。
+     * Keys match form control names: native fields use column names, custom fields use the f_ prefix.
      *
      * @param string $object
      * @return array<string, int>
@@ -233,9 +233,9 @@ class FieldService
     }
 
     /**
-     * 原生字段的列表显示状态
+     * List display state of native fields.
      *
-     * 有影子记录时以 options.list 为准；没有影子记录时按固定表头默认值判断。
+     * With a shadow record, options.list takes precedence; without one, the fixed table-header defaults are used.
      *
      * @param string $object
      * @return array<string, int>
@@ -268,9 +268,9 @@ class FieldService
     }
 
     /**
-     * 给列表数据附带“列表显示”字段的值
+     * Attach "list display" field values to list data.
      *
-     * 原生表字段直接取行数据；自定义字段从 toolcms_field_values 批量读取。
+     * Native table fields are read directly from row data; custom fields are batch-read from toolcms_field_values.
      *
      * @param string $object
      * @param array $rows
@@ -333,7 +333,7 @@ class FieldService
     }
 
     /**
-     * 列表里的字段值转成一行短文本
+     * Convert a field value in the list into a short one-line text.
      */
     protected static function formatListValue(Field $field, $value): string
     {
@@ -366,13 +366,13 @@ class FieldService
     }
 
     /**
-     * 唯一字段校验
+     * Unique-field validation.
      *
-     * 原生表字段直接查真实表；自定义字段查 toolcms_field_values。
+     * Native table fields query the real table directly; custom fields query toolcms_field_values.
      *
      * @param string $object
      * @param array $post
-     * @param int $objectId 编辑时排除当前记录
+     * @param int $objectId Exclude the current record when editing.
      * @return string|null
      */
     public static function validateUnique(string $object, array $post, int $objectId = 0): ?string
@@ -419,17 +419,17 @@ class FieldService
     }
 
     /**
-     * 新增记录时，把空字段按默认值 / 填充规则补上
+     * On creating a record, fill empty fields with default values / fill rules.
      *
-     * 规则示例：
-     * - {content:50}      截取内容前 50 个字符
-     * - {random:20}       随机 20 个字母数字
-     * - {number:100-500}  100 到 500 之间的随机整数
-     * - {views:100-500}   浏览量随机值（number 的别名）
-     * - {pinyin:title}    标题拼音别名
-     * - {excerpt:200}     内容整理成一行并截取 200 个汉字等值的长度
+     * Rule examples:
+     * - {content:50}      Take the first 50 characters of the content.
+     * - {random:20}       20 random alphanumeric characters.
+     * - {number:100-500}  Random integer between 100 and 500.
+     * - {views:100-500}   Random view count (alias of number).
+     * - {pinyin:title}    Pinyin slug of the title.
+     * - {excerpt:200}     Collapse the content into one line and cut to a length equivalent to 200 Chinese characters.
      *
-     * 不含规则花括号时按普通默认值处理。
+     * When there are no rule braces, it is treated as an ordinary default value.
      *
      * @param string $object
      * @param array $post
@@ -460,7 +460,7 @@ class FieldService
     }
 
     /**
-     * 判断一个值是否为空：空字符串、空数组、空 JSON 数组
+     * Whether a value is empty: empty string, empty array, empty JSON array.
      */
     protected static function isEmptyValue($value): bool
     {
@@ -477,7 +477,7 @@ class FieldService
     }
 
     /**
-     * 默认值里是否包含动态填充规则
+     * Whether the default value contains a dynamic fill rule.
      *
      * @param string|null $default
      * @return bool
@@ -488,7 +488,7 @@ class FieldService
     }
 
     /**
-     * 执行默认值里的填充规则
+     * Execute fill rules in the default value.
      *
      * @param string $default
      * @param array $post
@@ -558,7 +558,7 @@ class FieldService
     }
 
     /**
-     * 随机字母数字串
+     * Random alphanumeric string.
      */
     protected static function randomString(int $length): string
     {
@@ -572,23 +572,23 @@ class FieldService
     }
 
     /**
-     * HTML / Markdown 文本转单行纯文本，并去掉英文标点
+     * Convert HTML/Markdown text into single-line plain text and strip English punctuation.
      */
     public static function plainText(string $text): string
     {
         $text = strip_tags($text);
         $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = preg_replace('/[\x{3000}\s]+/u', ' ', $text);
-        // 英文标点：保留汉字、字母、数字与中文标点
+        // English punctuation: keep Chinese characters, letters, digits and Chinese punctuation.
         $text = preg_replace('/[!"#$%&\'()*+,.\/:;<=>?@\[\\\\\]^_`{|}~-]+/u', '', (string)$text);
         $text = trim((string)$text);
         return preg_replace('/ {2,}/u', ' ', $text);
     }
 
     /**
-     * 摘要截取：中文按 1 个宽度，英文/数字按 0.5 个宽度
+     * Summary truncation: Chinese counts as 1 width, English/digits as 0.5 width.
      *
-     * 200 个汉字约等于 400 个英文字符。
+     * 200 Chinese characters is roughly equivalent to 400 English characters.
      */
     public static function excerpt(string $text, int $limit = 200): string
     {
@@ -612,7 +612,7 @@ class FieldService
     }
 
     /**
-     * 前台用户中心允许用户自行编辑的字段类型，其余类型在前台只读展示
+     * Field types users may edit themselves in the front-end user center; other types are shown read-only on the front end.
      * @return array
      */
     public static function frontendEditableTypes(): array
@@ -621,7 +621,7 @@ class FieldService
     }
 
     /**
-     * 前台用户中心要展示的启用字段（frontend > 0）
+     * Enabled fields to show in the front-end user center (frontend > 0).
      * @param string $object
      * @return Field[]
      */
@@ -633,7 +633,7 @@ class FieldService
     }
 
     /**
-     * 该字段是否允许前台用户编辑：frontend >= 2 且类型在前台支持范围内
+     * Whether this field allows front-end user editing: frontend >= 2 and the type is supported on the front end.
      * @param Field $field
      * @return bool
      */
@@ -644,7 +644,7 @@ class FieldService
     }
 
     /**
-     * 读取某对象的全部字段值，按字段标识索引
+     * Read all field values of an object, indexed by field identifier.
      * @param string $object
      * @param int $objectId
      * @return array
@@ -680,7 +680,7 @@ class FieldService
     }
 
     /**
-     * 读取单个字段值
+     * Read a single field value.
      * @param string $object
      * @param int $objectId
      * @param string $name
@@ -708,7 +708,7 @@ class FieldService
     }
 
     /**
-     * 原始字符串转成展示值
+     * Convert a raw string into a display value.
      * @param Field $field
      * @param string|null $raw
      * @return mixed
@@ -720,7 +720,7 @@ class FieldService
             if ($default === '') {
                 return $field->isMultiple() ? [] : '';
             }
-            // 动态填充规则在表单里保持空白，保存时才计算，避免把规则文本当成值
+            // Dynamic fill rules stay blank in the form and are computed only on save, to avoid treating rule text as a value.
             if (static::hasDefaultRule($default)) {
                 return $field->isMultiple() ? [] : '';
             }
@@ -745,8 +745,8 @@ class FieldService
     }
 
     /**
-     * 多项文本框曾因表单重复收集出现 A,B,C,A,B,C 的重复数据；
-     * 这里只处理“完整重复一半”的数组，避免正常重复值被误删。
+     * Multi-line text boxes once produced duplicate data such as A,B,C,A,B,C due to repeated form collection;
+     * here only arrays that are "exactly duplicated by half" are handled, avoiding deletion of legitimate repeated values.
      */
     protected static function collapseRepeatedTextArray(array $items): array
     {
@@ -763,7 +763,7 @@ class FieldService
     }
 
     /**
-     * 表单提交值规整为存储字符串
+     * Normalize a form-submitted value into a stored string.
      * @param Field $field
      * @param mixed $raw
      * @return string
@@ -807,7 +807,7 @@ class FieldService
     }
 
     /**
-     * 保存字段值
+     * Save field values.
      * @param string $object
      * @param int $objectId
      * @param array $post
@@ -846,15 +846,15 @@ class FieldService
     }
 
     /**
-     * 校验必填项
+     * Validate required fields.
      *
-     * 自定义字段使用 f_ 前缀提交；原生表字段直接使用列名提交。
-     * 原生字段的必填开关存在 toolcms_fields 影子记录里，没有记录时按数据库列本身是否可为空判断。
+     * Custom fields are submitted with the f_ prefix; native table fields are submitted directly by column name.
+     * The required switch for native fields is stored in the toolcms_fields shadow record; without a record, it is judged by whether the database column itself is nullable.
      *
      * @param string $object
      * @param array $post
-     * @param bool $allowMissing 提交中未出现的字段是否跳过校验（接口部分更新时使用）
-     * @return string|null 错误消息
+     * @param bool $allowMissing Whether fields absent from the submission are skipped (used by partial API updates).
+     * @return string|null Error message.
      */
     public static function validate(string $object, array $post, bool $allowMissing = true): ?string
     {
@@ -896,7 +896,7 @@ class FieldService
             $meta = $metas[$name] ?? null;
             $isMeta = $meta && $meta->isTableColumn();
             if ($meta && static::isModelColumn($meta)) {
-                // 模型自定义字段走 f_ 前缀，已在上面的自定义字段循环中校验。
+                // Model custom fields use the f_ prefix and were already validated in the custom-field loop above.
                 continue;
             }
             $status = $isMeta ? ((int)$meta->status === 1 && !(bool)$meta->option('hidden', false) ? 1 : 0) : 1;
@@ -925,7 +925,7 @@ class FieldService
     }
 
     /**
-     * 删除对象时清理字段值
+     * Clean field values when an object is deleted.
      * @param string $object
      * @param int $objectId
      */
@@ -938,7 +938,7 @@ class FieldService
     }
 
     /**
-     * 字段分组名称
+     * Field group name.
      */
     public static function groupName(Field $field): string
     {
@@ -947,7 +947,7 @@ class FieldService
     }
 
     /**
-     * 某对象已使用过的字段分组名称，默认组排在最前
+     * Field group names already used by an object; the default group is listed first.
      *
      * @param string $object
      * @return string[]
@@ -965,7 +965,7 @@ class FieldService
     }
 
     /**
-     * 按分组读取字段，默认组排在最前
+     * Read fields grouped by group; the default group is listed first.
      *
      * @param string $object
      * @return array<string, Field[]>
@@ -986,7 +986,7 @@ class FieldService
     }
 
     /**
-     * 按分组生成表单，返回 [组名 => HTML]
+     * Build the form grouped by group; returns [group name => HTML].
      *
      * @param string $object
      * @param int $objectId
@@ -1012,7 +1012,7 @@ class FieldService
     }
 
     /**
-     * 对象对应的数据表
+     * Data table corresponding to the object.
      */
     public static function objectTable(string $object): string
     {
@@ -1049,7 +1049,7 @@ class FieldService
     }
 
     /**
-     * 给模型内容/分类表增加真实字段列。
+     * Add real field columns to model content/category tables.
      */
     public static function addModelColumn(string $object, string $name, string $type, string $default = '', string $label = '', array $options = []): void
     {
@@ -1126,7 +1126,7 @@ class FieldService
     }
 
     /**
-     * 对象数据表的原生字段，用于字段管理页展示与复制
+     * Native fields of an object's data table, used for display and copying on the field-management page.
      *
      * @return array<int, array>
      */
@@ -1172,7 +1172,7 @@ class FieldService
     }
 
     /**
-     * MySQL 字段类型转 TOOLCMS 字段类型
+     * Convert a MySQL field type to a TOOLCMS field type.
      */
     protected static function mapColumnType(string $type): string
     {
@@ -1195,11 +1195,11 @@ class FieldService
     }
 
     /**
-     * 生成表单控件区域
+     * Generate the form-control area.
      * @param string $object
      * @param int $objectId
      * @param array|null $values
-     * @param array $options ['title' => '字段信息']
+     * @param array $options ['title' => 'Field info']
      * @return string
      */
     public static function renderForm(string $object, int $objectId, ?array $values = null, array $options = []): string
@@ -1210,7 +1210,7 @@ class FieldService
         }
         $values = $values ?? static::values($object, $objectId);
         $title = (string)($options['title'] ?? '字段信息');
-        // 字段里可能使用编辑器插件；资源只输出一次，文章页头部已输出时会自动跳过
+        // Fields may use an editor plugin; assets are output only once and skipped automatically when already output in the article-page header.
         $editorAssets = EditorManager::assetsHtml();
 
         if (count($groups) > 1) {
@@ -1247,7 +1247,7 @@ class FieldService
     }
 
     /**
-     * 生成单个字段的 layui 表单项
+     * Generate the layui form item for a single field.
      * @param Field $field
      * @param mixed $value
      * @return string
@@ -1265,7 +1265,7 @@ class FieldService
     }
 
     /**
-     * 字段标识转换成 HTML id
+     * Convert a field identifier into an HTML id.
      * @param string $name
      * @return string
      */
@@ -1275,7 +1275,7 @@ class FieldService
     }
 
     /**
-     * 按类型渲染控件
+     * Render a control by type.
      * @param Field $field
      * @param mixed $value
      * @return string
@@ -1404,7 +1404,7 @@ class FieldService
     }
 
     /**
-     * 多项文本框
+     * Multi-line text box.
      */
     protected static function renderTextArray(Field $field, array $value, string $id, string $name): string
     {
@@ -1422,7 +1422,7 @@ class FieldService
     }
 
     /**
-     * 单选框
+     * Radio buttons.
      */
     protected static function renderRadios(Field $field, string $value, string $name): string
     {
@@ -1435,7 +1435,7 @@ class FieldService
     }
 
     /**
-     * 多选框（hidden 存 JSON，勾选变化由脚本同步）
+     * Checkbox group (hidden stores JSON; script syncs checkbox changes).
      */
     protected static function renderChecks(Field $field, array $value, string $id, string $name): string
     {
@@ -1450,7 +1450,7 @@ class FieldService
     }
 
     /**
-     * 下拉列表框
+     * Dropdown select.
      */
     protected static function renderSelect(Field $field, string $value, string $name, string $id): string
     {
@@ -1464,7 +1464,7 @@ class FieldService
     }
 
     /**
-     * 穿梭框
+     * Transfer box.
      */
     protected static function renderTransfer(Field $field, array $value, string $id, string $name, array $data): string
     {
@@ -1473,7 +1473,7 @@ class FieldService
     }
 
     /**
-     * 图片/文件上传
+     * Image/file upload.
      */
     protected static function renderUpload(Field $field, array $value, string $id, string $name): string
     {
@@ -1496,7 +1496,7 @@ class FieldService
     }
 
     /**
-     * 上传控件里的已上传列表
+     * Uploaded-file list inside the upload control.
      */
     protected static function renderUploadPreview(string $type, array $value): string
     {
@@ -1516,7 +1516,7 @@ class FieldService
     }
 
     /**
-     * 文章/数据关系字段：按类型渲染 radio / checkbox / select / transfer
+     * Article/data relation fields: render radio / checkbox / select / transfer by type.
      */
     protected static function renderRelation(Field $field, $value, string $id, string $name, array $options, string $source): string
     {
@@ -1560,7 +1560,7 @@ class FieldService
             return $html;
         }
 
-        // article / data：默认用穿梭框，单选时用下拉
+        // article / data: use the transfer box by default, and a dropdown for single-select.
         if ($multiple) {
             return static::renderTransfer($field, is_array($value) ? $value : [], $id, $name, $options);
         }
@@ -1575,7 +1575,7 @@ class FieldService
     }
 
     /**
-     * 级联选择
+     * Cascade select.
      */
     protected static function renderCascade(Field $field, array $value, string $id, string $name): string
     {
@@ -1593,7 +1593,7 @@ class FieldService
     }
 
     /**
-     * 树形多选
+     * Tree-style multi-select.
      */
     protected static function renderTree(Field $field, array $value, string $id, string $name): string
     {
@@ -1604,7 +1604,7 @@ class FieldService
     }
 
     /**
-     * 递归渲染树形选项
+     * Recursively render tree options.
      */
     protected static function renderTreeItems(array $nodes, array $value, string $id, int $depth): string
     {
@@ -1622,7 +1622,7 @@ class FieldService
     }
 
     /**
-     * 固定选项转穿梭框数据
+     * Convert fixed options into transfer-box data.
      */
     protected static function choiceData(Field $field): array
     {
@@ -1634,7 +1634,7 @@ class FieldService
     }
 
     /**
-     * 固定数据表候选（用户、角色、栏目等内置类型用）
+     * Fixed data-table candidates (used by built-in types such as users, roles, categories).
      * @param string $table
      * @param string $labelField
      * @param string $valueField
@@ -1663,7 +1663,7 @@ class FieldService
     }
 
     /**
-     * 文章候选（可按分类限制）
+     * Article candidates (can be limited by category).
      */
     protected static function articleOptions(Field $field): array
     {
@@ -1681,9 +1681,9 @@ class FieldService
     }
 
     /**
-     * 数据库表候选
+     * Database-table candidates.
      * @param Field $field
-     * @param bool $asTree 是否按 parent 字段构建树
+     * @param bool $asTree Whether to build a tree by the parent field.
      * @return array
      */
     public static function dataOptions(Field $field, bool $asTree = false): array
@@ -1724,7 +1724,7 @@ class FieldService
     }
 
     /**
-     * 扁平列表构建树
+     * Build a tree from a flat list.
      */
     protected static function buildTree(array $items, string $parent = '0', int $depth = 0): array
     {
@@ -1742,7 +1742,7 @@ class FieldService
     }
 
     /**
-     * 表名/字段名白名单
+     * Whitelist of table/field names.
      */
     public static function safeName(string $name): string
     {
@@ -1750,7 +1750,7 @@ class FieldService
     }
 
     /**
-     * 统一初始化脚本
+     * Unified initialization script.
      * @return string
      */
     public static function renderScript(string $object = ''): string
@@ -2033,7 +2033,7 @@ JS;
     }
 
     /**
-     * HTML 转义
+     * HTML escaping.
      */
     protected static function e($value): string
     {

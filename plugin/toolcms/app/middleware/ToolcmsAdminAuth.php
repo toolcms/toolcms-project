@@ -9,9 +9,9 @@ use Webman\Http\Response;
 use Webman\MiddlewareInterface;
 
 /**
- * TOOLCMS 独立后台鉴权。
+ * TOOLCMS standalone admin authentication.
  *
- * 只拦截 /app/toolcms/admin 下的动态请求；静态资源由 Webman 直接输出。
+ * Only intercepts dynamic requests under /app/toolcms/admin; static assets are served directly by Webman.
  */
 class ToolcmsAdminAuth implements MiddlewareInterface
 {
@@ -29,7 +29,8 @@ class ToolcmsAdminAuth implements MiddlewareInterface
 
         $installState = InstallService::state();
         if ($installState === InstallService::STATE_DB_ERROR) {
-            // 数据库故障不能误判为全新安装：返回 503，而不是把已安装站点重定向到安装向导。
+            // A database outage must not be mistaken for a fresh install: show a
+            // 503 page instead of redirecting an installed site to the installer.
             return InstallService::databaseUnavailable($request);
         }
         if ($installState === InstallService::STATE_NOT_INSTALLED) {
@@ -70,10 +71,10 @@ HTML);
     }
 
     /**
-     * 给后台 HTML 页面注入按钮级权限预检。
+     * Inject button-level permission prechecks into admin HTML pages.
      *
-     * 没有对应执行权限时，点击“新增/编辑/删除/移动/复制/上传”直接提示，
-     * 不再先弹出窗口、提交后才收到 403。
+     * Without the corresponding execute permission, clicking "Add/Edit/Delete/Move/Copy/Upload" shows a prompt immediately,
+     * instead of opening the dialog first and only receiving 403 after submit.
      */
     protected function withActionGuard(Response $response): Response
     {

@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * 通用分类记录。每个模型有独立分类表，分类 ID 各自从 1 开始。
- * 分类 slug 通过 toolcms_category_index 全局唯一。
+ * Generic category record. Each model has its own category table, and category IDs each start from 1.
+ * Category slugs are globally unique via toolcms_category_index.
  */
 class ContentCategory extends Model
 {
@@ -85,7 +85,7 @@ class ContentCategory extends Model
     }
 
     /**
-     * 多模型下分类 ID 会重复，分类地址必须使用 slug；只有没有 slug 的旧数据才回退 ID。
+     * Category IDs repeat across models, so category URLs must use slug; only legacy data without a slug falls back to ID.
      */
     public function routeKey(): string
     {

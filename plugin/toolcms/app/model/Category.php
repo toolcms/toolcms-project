@@ -3,7 +3,7 @@
 namespace plugin\toolcms\app\model;
 
 /**
- * 默认文章分类模型。
+ * Default article category model.
  */
 class Category extends ContentCategory
 {

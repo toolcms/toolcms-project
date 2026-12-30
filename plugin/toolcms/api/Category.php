@@ -7,18 +7,18 @@ use plugin\toolcms\app\model\Category as CategoryModel;
 class Category
 {
     /**
-     * 获取分类列表
-     * @param array $where 条件
-     * @param int $limit 数量
-     * @param string $orderBy 排序
-     * @param string $sort 排序方式
+     * Get the category list
+     * @param array $where Conditions
+     * @param int $limit Number of items
+     * @param string $orderBy Sort field
+     * @param string $sort Sort direction
      * @return array
      */
     public static function getList($where = [], $limit = 0, $orderBy = 'sort', $sort = 'desc')
     {
         $query = CategoryModel::where('status', 1);
         
-        // 添加查询条件
+        // Add query conditions
         if (isset($where['parent_id'])) {
             $query->where('parent_id', $where['parent_id']);
         }
@@ -27,10 +27,10 @@ class Category
             $query->where('id', $where['id']);
         }
         
-        // 设置排序
+        // Set the sort order
         $query->orderBy($orderBy, $sort);
         
-        // 如果设置了数量限制
+        // If a limit is set
         if ($limit > 0) {
             $query->limit($limit);
         }
@@ -39,8 +39,8 @@ class Category
     }
     
     /**
-     * 获取分类树
-     * @param int $parentId 父级ID
+     * Get the category tree
+     * @param int $parentId Parent ID
      * @return array
      */
     public static function getCategoryTree($parentId = 0)
@@ -53,9 +53,9 @@ class Category
     }
     
     /**
-     * 构建分类树
-     * @param $categories object 分类列表
-     * @param int $parentId 父级ID
+     * Build the category tree
+     * @param $categories object Category list
+     * @param int $parentId Parent ID
      * @return array
      */
     private static function buildCategoryTree($categories, $parentId = 0)
@@ -77,8 +77,8 @@ class Category
     }
     
     /**
-     * 获取分类详情
-     * @param int $id 分类ID
+     * Get category detail
+     * @param int $id Category ID
      * @return array|null
      */
     public static function getDetail($id)
@@ -95,8 +95,8 @@ class Category
     }
     
     /**
-     * 获取父级分类路径
-     * @param int $categoryId 当前分类ID
+     * Get the parent-category path
+     * @param int $categoryId Current category ID
      * @return array
      */
     public static function getParentPath($categoryId)

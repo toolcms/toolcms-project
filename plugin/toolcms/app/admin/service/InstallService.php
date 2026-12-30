@@ -11,27 +11,29 @@ use Throwable;
 use Webman\Http\Response;
 
 /**
- * 独立安装：写入项目全局数据库配置、导入 TOOLCMS 表、创建管理员。
+ * Standalone installation: write the project's global database configuration, import TOOLCMS tables, and create the administrator.
  *
- * 不使用 ORM 写入，因为安装前默认连接可能还指向旧库；整个安装过程使用一份临时 PDO。
+ * ORM writes are not used because the default connection before installation may still point to the old database; the whole installation uses a temporary PDO connection.
  */
 class InstallService
 {
-    /** 已安装：库表存在且至少有一个管理员。 */
+    /** Schema is present and at least one administrator exists. */
     public const STATE_INSTALLED = 'installed';
 
-    /** 未安装：数据库/表缺失或为空，允许执行全新安装。 */
+    /** The database/schema is missing or empty: a fresh installation is allowed. */
     public const STATE_NOT_INSTALLED = 'missing';
 
-    /** 数据库连接异常（MySQL 未启动、账号密码错误、超时等）。 */
+    /** The default connection failed (MySQL down, bad credentials, timeout, ...). */
     public const STATE_DB_ERROR = 'db_error';
 
     /**
-     * 解析当前安装状态。
+     * Resolve the installation state.
      *
-     * 与 isInstalled() 不同，连接/凭证类异常会与“未安装”区分开：
-     * 运行期鉴权中间件据此返回 503，而不是把已安装站点重定向到安装向导。
-     * 数据库或表不存在仍归为 NOT_INSTALLED，因为全新部署时安装器会自动建库建表。
+     * Unlike isInstalled(), a connectivity/credential failure is kept distinct
+     * from "not installed" so runtime auth middleware can answer 503 instead of
+     * redirecting an already-installed site to the installer. A missing database
+     * or table is still reported as NOT_INSTALLED because the installer creates
+     * the database and schema on a fresh deployment.
      */
     public static function state(): string
     {
@@ -53,7 +55,7 @@ class InstallService
     }
 
     /**
-     * 兼容旧调用的布尔判断：仅在完全安装完成时返回 true。
+     * Backward-compatible boolean: true only when the site is fully installed.
      */
     public static function isInstalled(): bool
     {
@@ -61,8 +63,10 @@ class InstallService
     }
 
     /**
-     * 判断异常是否表示目标数据库/表尚不存在（全新安装），
-     * 而不是 MySQL 不可达或凭证被拒。ORM 会包装原始 PDOException，因此遍历异常链。
+     * Whether the failure means the target database/schema does not exist yet
+     * (fresh install) rather than the MySQL server being unreachable or
+     * rejecting credentials. Walks the exception chain because the ORM wraps
+     * the original PDOException.
      */
     private static function isMissingSchemaError(Throwable $e): bool
     {
@@ -81,7 +85,7 @@ class InstallService
                 return true;
             }
 
-            // PDOException 的 MySQL 原生错误码位于 errorInfo[1]。
+            // MySQL native error codes carried in errorInfo[1] for PDOException.
             if ($cursor instanceof PDOException && isset($cursor->errorInfo[1])) {
                 $nativeCode = (int) $cursor->errorInfo[1];
                 if (in_array($nativeCode, [1049, 1146], true)) {
@@ -100,13 +104,14 @@ class InstallService
         try {
             Log::error('TOOLCMS install state check failed: ' . $e->getMessage());
         } catch (Throwable $ignored) {
-            // 日志失败不得掩盖状态判定结果。
+            // Logging must never mask the resolved state.
         }
     }
 
     /**
-     * 仅在确认“未安装”时使用的 no-store 安装向导跳转；
-     * no-store 可避免浏览器或代理在重启窗口期缓存该 302。
+     * No-store redirect to the installer, used only when the schema is truly
+     * missing. The no-store header prevents a browser or proxy from caching the
+     * 302 across a restart window.
      */
     public static function redirectToInstall(): Response
     {
@@ -115,9 +120,10 @@ class InstallService
     }
 
     /**
-     * 运行期数据库故障的自包含 503 响应：
-     * AJAX/非 GET 请求返回 JSON，浏览器导航返回纸白底中文提示页。
-     * 参数不声明类型，以同时兼容 Webman\Http\Request 与 support\Request 子类。
+     * Self-contained 503 response for runtime database failures. JSON for
+     * AJAX/non-GET clients, a neutral paper-white HTML page for browser
+     * navigation. The parameter is intentionally untyped so both the Webman
+     * request and the support\Request subclass can be passed.
      */
     public static function databaseUnavailable($request): Response
     {
@@ -160,7 +166,7 @@ class InstallService
     }
 
     /**
-     * 测试连接；数据库不存在时自动创建。
+     * Test the connection; create the database automatically when it does not exist.
      */
     public static function connect(array $config, bool $createDatabase = true): PDO
     {

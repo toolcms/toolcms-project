@@ -10,21 +10,21 @@ use Throwable;
 use ZipArchive;
 
 /**
- * TOOLCMS 插件管理服务
+ * TOOLCMS plugin management service.
  *
- * 负责插件生命周期：启用 / 停用 / 卸载 / 删除 / 上传 / 设置。
+ * Handles the plugin lifecycle: enable / disable / uninstall / delete / upload / settings.
  *
- * 插件只对 TOOLCMS 生效：
- *   - 不进 config/plugin，不会被 Webman 当全局插件加载
- *   - 固定页面在 config/admin_menu.php
- *   - 已启用插件的后台页面和设置页统一由 settingsMenu() 挂到一级「插件配置」
- *   - 插件市场这类系统入口仍留在「扩展管理」
- *   - 钩子只由 TOOLCMS 前台/后台的固定触发点调用
+ * Plugins apply only to TOOLCMS:
+ *   - Not in config/plugin and not loaded by Webman as global plugins.
+ *   - Fixed pages live in config/admin_menu.php.
+ *   - Admin pages and settings pages of enabled plugins are uniformly mounted by settingsMenu() under the top-level "Plugin Configuration".
+ *   - System entries such as the plugin market remain under "Extension Management".
+ *   - Hooks are called only at fixed trigger points in the TOOLCMS front end/admin.
  */
 class PluginService
 {
     /**
-     * 插件列表（插件管理页用）
+     * Plugin list (for the plugin management page).
      * @return array<string, array>
      */
     public static function plugins(): array
@@ -62,7 +62,7 @@ class PluginService
     }
 
     /**
-     * 启用（未安装时先安装）
+     * Enable (installs first if not installed).
      * @param string $name
      * @return array [bool $ok, string $msg]
      */
@@ -84,12 +84,12 @@ class PluginService
             $entry = (array)($state['state'][$name] ?? []);
         }
 
-        // 安装后仍被标记为未安装，说明安装脚本没跑通，不能继续启用
+        // Still marked uninstalled after installation means the install script did not complete; enabling must not continue.
         if (empty($entry['installed'])) {
             return [false, '插件安装未完成，无法启用'];
         }
 
-        // 编辑器插件互斥：同一时间只允许启用一个，启用新的会自动停用旧的
+        // Editor plugins are mutually exclusive: only one may be enabled at a time; enabling a new one automatically disables the old one.
         $isEditor = (string)($manifest['type'] ?? '') === 'editor';
         $disabledEditors = [];
         if ($isEditor) {
@@ -115,10 +115,10 @@ class PluginService
             return [false, '写入 config/plugins.json 失败，请检查 plugin/toolcms/config 目录权限'];
         }
 
-        // 编辑器插件切换后，把新启用的编辑器设为默认内容编辑器
+        // After switching editor plugins, set the newly enabled editor as the default content editor.
         if ($isEditor) {
             EditorManager::setActive($name);
-            // 启用即把静态资源发布到 public，浏览器直接读文件，不依赖路由是否重载
+            // On enable, publish static assets to public so the browser reads files directly without depending on route reload.
             try {
                 EditorManager::publishAssets($name, true);
             } catch (Throwable $e) {
@@ -126,7 +126,7 @@ class PluginService
             }
         }
 
-        // 旧编辑器已经写入禁用状态，再执行停用生命周期
+        // The old editor has already been marked disabled; run the disable lifecycle again.
         foreach ($disabledEditors as $otherName => $otherManifest) {
             self::callLifecycle($otherManifest, 'disable', $otherName);
             try {
@@ -136,7 +136,7 @@ class PluginService
             }
         }
 
-        // 本进程立即重载钩子；其它进程触发钩子时按 mtime 自动重载
+        // Reload hooks immediately in this process; other processes reload automatically by mtime when triggering hooks.
         Hook::reset();
         self::callLifecycle($manifest, 'enable', $name);
 
@@ -149,7 +149,7 @@ class PluginService
     }
 
     /**
-     * 停用：撤菜单、关钩子，数据与设置保留
+     * Disable: remove menus and unhook hooks, while keeping data and settings.
      * @param string $name
      * @return array [bool $ok, string $msg]
      */
@@ -174,7 +174,7 @@ class PluginService
             return [false, '写入 config/plugins.json 失败，请检查 plugin/toolcms/config 目录权限'];
         }
 
-        // 状态写成功后再删公开资源；写失败时保留资源，避免出现“仍启用但没有资源”的半状态
+        // Delete public assets only after state is written successfully; on write failure keep assets to avoid a half-state of "still enabled but no assets".
         if ((string)($manifest['type'] ?? '') === 'editor') {
             try {
                 EditorManager::removeAssets($name);
@@ -188,7 +188,7 @@ class PluginService
     }
 
     /**
-     * 卸载：停用 + 执行卸载脚本（清数据表/设置），目录保留
+     * Uninstall: disable + run the uninstall script (drop tables/settings), keep the directory.
      * @param string $name
      * @return array [bool $ok, string $msg]
      */
@@ -210,10 +210,10 @@ class PluginService
 
         $errors = self::runUninstallSql($name, $manifest);
 
-        // 卸载要真的删条目：走 forget()，不要 unset 后整体覆盖状态文件
+        // Uninstall must actually delete entries: use forget() rather than unset then overwriting the whole state file.
         PluginLoader::forget($name);
 
-        // 状态清理后再删公开资源；无论是启用状态还是残留文件都清掉
+        // Delete public assets after cleaning state; remove both enabled-state remnants and leftover files.
         if ((string)($manifest['type'] ?? '') === 'editor') {
             try {
                 EditorManager::removeAssets($name);
@@ -231,7 +231,7 @@ class PluginService
     }
 
     /**
-     * 删除：先卸载，再把目录移入 plugins/.trash
+     * Delete: uninstall first, then move the directory into plugins/.trash.
      * @param string $name
      * @return array [bool $ok, string $msg]
      */
@@ -265,7 +265,7 @@ class PluginService
             }
         }
 
-        // 卸载要真的删条目：走 forget()，不要 unset 后整体覆盖状态文件
+        // Uninstall must actually delete entries: use forget() rather than unset then overwriting the whole state file.
         PluginLoader::forget($name);
         PluginLoader::flush();
         Hook::reset();
@@ -274,7 +274,7 @@ class PluginService
     }
 
     /**
-     * 保存插件设置（只接受清单里声明过的字段）
+     * Save plugin settings (only fields declared in the manifest are accepted).
      * @param string $name
      * @param array $input
      * @return array [bool $ok, string $msg]
@@ -301,7 +301,7 @@ class PluginService
                 continue;
             }
             if (!array_key_exists($key, $input)) {
-                // 复选框/栏目多选类字段未提交视为空值，文本框/下拉框保持原值
+                // Checkbox/multi-category fields not submitted are treated as empty; text boxes/dropdowns keep their original value.
                 if (in_array($type, ['checkbox', 'categories'], true)) {
                     $values[$key] = '';
                 }
@@ -325,8 +325,8 @@ class PluginService
     }
 
     /**
-     * 上传 zip 插件包
-     * @param array $file $_FILES 里的单项
+     * Upload a zip plugin package.
+     * @param array $file One item from $_FILES.
      * @return array [bool $ok, string $msg, string $name]
      */
     public static function upload(array $file): array
@@ -346,7 +346,7 @@ class PluginService
         if ($zip->open((string)$file['tmp_name']) !== true) {
             return [false, '无法读取 zip 包', ''];
         }
-        // 防目录穿越：带 ../ 或绝对路径的包直接拒绝
+        // Directory-traversal protection: packages containing ../ or absolute paths are rejected outright.
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $entry = (string)$zip->getNameIndex($i);
             if ($entry === '') {
@@ -371,7 +371,7 @@ class PluginService
         $zip->extractTo($tmpDir);
         $zip->close();
 
-        // 允许包内多套一层目录
+        // Allow one extra nested directory level inside the package.
         $manifestFile = $tmpDir . '/plugin.php';
         $pluginDir = $tmpDir;
         if (!is_file($manifestFile)) {
@@ -408,7 +408,7 @@ class PluginService
             return [false, '插件「' . $name . '」已存在，请先删除旧目录或改名后再上传', ''];
         }
         if (!@rename($pluginDir, PluginLoader::pluginPath($name))) {
-            // rename 跨盘失败时退化为复制
+            // Fall back to copy when rename fails across disks.
             if (!self::copyDir($pluginDir, PluginLoader::pluginPath($name))) {
                 self::deleteDir($tmpDir);
                 return [false, '写入插件目录失败，请检查 plugin/toolcms/plugins 权限', ''];
@@ -416,7 +416,7 @@ class PluginService
         }
         self::deleteDir($tmpDir);
 
-        // 清单缓存失效，让新插件立刻出现在列表里
+        // Invalidate the manifest cache so new plugins appear in the list immediately.
         PluginLoader::flush();
         Hook::reset();
 
@@ -424,7 +424,7 @@ class PluginService
     }
 
     /**
-     * 插件后台页面地址
+     * Admin page URL of a plugin.
      * @param string $name
      * @param string $view
      * @return string
@@ -441,7 +441,7 @@ class PluginService
     }
 
     /**
-     * 清单里的第一个后台页面
+     * The first admin page in the manifest.
      * @param array $manifest
      * @return string
      */
@@ -451,7 +451,7 @@ class PluginService
             if (!empty($item['view'])) {
                 return (string)$item['view'];
             }
-            // 只声明了 action 的页面，按 index 访问
+            // Pages that only declare an action are accessed via index.
             if (!empty($item['action'])) {
                 return 'index';
             }
@@ -460,10 +460,10 @@ class PluginService
     }
 
     /**
-     * 扩展管理里的插件入口菜单，只收 builtin 系统插件（例如插件市场）。
+     * Plugin entry menus in Extension Management; only builtin system plugins (e.g. the plugin market) are included.
      *
-     * 普通业务插件（站群、数据库等）的后台页面统一放到「插件配置」，
-     * 没有启用的插件不生成菜单，避免出现点进去只提示「插件未启用」的死入口。
+     * Admin pages of ordinary business plugins (site group, database, etc.) are uniformly placed under "Plugin Configuration";
+     * plugins that are not enabled do not generate menus, avoiding dead entries that only show "plugin not enabled" when clicked.
      *
      * @return array<int, array>
      */
@@ -471,7 +471,7 @@ class PluginService
     {
         $items = [];
         foreach (PluginLoader::enabledManifests() as $name => $manifest) {
-            // 普通业务插件的页面统一进「插件配置」；扩展管理只保留插件市场等系统入口。
+            // Admin pages of ordinary business plugins uniformly go into "Plugin Configuration"; Extension Management keeps only system entries such as the plugin market.
             if (empty($manifest['builtin'])) {
                 continue;
             }
@@ -494,7 +494,7 @@ class PluginService
     }
 
     /**
-     * 当前管理员能否访问该插件页面
+     * Whether the current admin can access this plugin page.
      * @param string $name
      * @return bool
      */
@@ -504,8 +504,8 @@ class PluginService
     }
 
     /**
-     * 插件后台页面的图标：优先用 plugin.php 里显式声明的 icon，
-     * 没写时按常见视图名给一个语义相近的默认图标，避免二级菜单出现空图标。
+     * Icon for a plugin admin page: prefer the explicit icon declared in plugin.php;
+     * when absent, pick a semantically close default icon based on common view names, so secondary menus never show empty icons.
      *
      * @param string $view
      * @return string
@@ -529,8 +529,8 @@ class PluginService
     }
 
     /**
-     * 一级「插件配置」菜单：每个已启用插件一个分组，里面放它声明的后台页面和设置页。
-     * builtin 系统插件（插件市场等）不在这里重复出现，仍归「扩展管理」。
+     * Top-level "Plugin Configuration" menu: one group per enabled plugin, containing the admin pages and settings page it declares.
+     * Builtin system plugins (plugin market, etc.) are not repeated here and remain under "Extension Management".
      *
      * @return array
      */
@@ -592,7 +592,7 @@ class PluginService
     }
 
     /**
-     * 插件是否声明了设置项并真的提供了设置视图
+     * Whether the plugin declares settings items and actually provides a settings view.
      * @param string $name
      * @param array $manifest
      * @return bool
@@ -606,10 +606,10 @@ class PluginService
     }
 
     /**
-     * 执行安装脚本
+     * Run the installation script.
      * @param string $name
      * @param array $manifest
-     * @param array $entry 原状态
+     * @param array $entry Previous state.
      * @return array [bool $ok, string $msg]
      */
     protected static function runInstall(string $name, array $manifest, array $entry): array
@@ -642,10 +642,10 @@ class PluginService
     }
 
     /**
-     * 执行卸载脚本：优先 uninstall.sql，没有则按 install.sql 生成 DROP
+     * Run the uninstall script: prefer uninstall.sql; if absent, generate DROP statements from install.sql.
      * @param string $name
      * @param array $manifest
-     * @return string[] 失败语句
+     * @return string[] Failed statements.
      */
     protected static function runUninstallSql(string $name, array $manifest): array
     {
@@ -674,9 +674,9 @@ class PluginService
     }
 
     /**
-     * 逐条执行 SQL 文件（与 toolcms 安装脚本同样的宽松策略）
+     * Execute SQL files statement by statement (same lenient strategy as the toolcms install script).
      * @param string $file
-     * @return string[] 失败语句的错误信息
+     * @return string[] Error messages for failed statements.
      */
     protected static function runSql(string $file): array
     {
@@ -684,7 +684,7 @@ class PluginService
         if ($content === '') {
             return [];
         }
-        // 去掉整行注释，避免被当成语句执行
+        // Remove whole-line comments to avoid them being executed as statements.
         $content = (string)preg_replace('/^\s*--.*$/m', '', $content);
         $errors = [];
         foreach (explode(';', $content) as $sql) {
@@ -702,7 +702,7 @@ class PluginService
     }
 
     /**
-     * 调用插件类的生命周期方法
+     * Invoke a lifecycle method of the plugin class.
      * @param array $manifest
      * @param string $method install|uninstall|enable|disable
      * @param string $name
@@ -725,7 +725,7 @@ class PluginService
     }
 
     /**
-     * 递归复制目录
+     * Recursively copy a directory.
      * @param string $src
      * @param string $dst
      * @return bool
@@ -757,7 +757,7 @@ class PluginService
     }
 
     /**
-     * 递归删除临时目录
+     * Recursively delete a temporary directory.
      * @param string $dir
      * @return bool
      */

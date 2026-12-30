@@ -3,11 +3,11 @@
 namespace plugin\toolcms\app\service;
 
 /**
- * 汉字转拼音别名
+ * Han-character to pinyin slug conversion.
  *
- * 字符表来自 overtrue/pinyin 的 data/chars.php（MIT License，
- * 见 app/library/pinyin/LICENSE），只取第一个读音，按字转换，
- * 不依赖 intl/iconv 扩展，也不引入 Composer 依赖。
+ * The character table comes from data/chars.php of overtrue/pinyin (MIT License,
+ * see app/library/pinyin/LICENSE); only the first reading is used and conversion is per character.
+ * It does not depend on the intl/iconv extensions and introduces no Composer dependency.
  */
 class PinyinHelper
 {
@@ -17,9 +17,9 @@ class PinyinHelper
     private static ?array $chars = null;
 
     /**
-     * 把标题转成拼音 URL 别名
+     * Convert a title into a pinyin URL slug.
      *
-     * 保留英文、数字；汉字取第一个读音；空格和标点折叠为 -。
+     * English letters and digits are kept; each Han character uses its first reading; spaces and punctuation collapse to -.
      */
     public static function slug(string $text, int $max = 100): string
     {
@@ -40,11 +40,11 @@ class PinyinHelper
                     $parts[] = static::stripTone($pinyin) . '-';
                     continue;
                 }
-                // 字符表没有收录的生僻字，保留原字，避免生成空别名
+                // Rare characters missing from the table are kept as-is to avoid generating an empty slug.
                 $parts[] = $char;
                 continue;
             }
-            // 空格、标点、其它符号作为分隔符
+            // Spaces, punctuation and other symbols are treated as separators.
             $parts[] = '-';
         }
 
@@ -70,7 +70,7 @@ class PinyinHelper
     }
 
     /**
-     * 读取字符表，只加载一次
+     * Load the character table only once.
      *
      * @return array<string, array<int, string>>
      */
@@ -83,7 +83,7 @@ class PinyinHelper
     }
 
     /**
-     * 去掉拼音声调符号，ü 统一为 v
+     * Strip pinyin tone marks; normalize ü to v.
      */
     private static function stripTone(string $pinyin): string
     {

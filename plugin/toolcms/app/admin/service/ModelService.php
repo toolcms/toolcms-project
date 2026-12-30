@@ -6,19 +6,19 @@ use plugin\toolcms\app\model\ContentCategory;
 use support\Db;
 
 /**
- * 内容模型注册表。
+ * Content model registry.
  *
- * 每个模型都有独立的内容表和分类表：
- * - 默认 article 模型沿用 toolcms_articles / toolcms_categories，保证旧数据与旧 URL 不变；
- * - 其他模型使用 toolcms_{key} / toolcms_{key}_categories；
- * - 分类 slug 在 toolcms_category_index 中全局唯一，用来把分类地址解析回所属模型。
+ * Each model has its own content table and category table:
+ * - The default article model keeps using toolcms_articles / toolcms_categories, preserving old data and URLs;
+ * - Other models use toolcms_{key} / toolcms_{key}_categories;
+ * - Category slugs are globally unique in toolcms_category_index and are used to resolve a category URL back to its owning model.
  */
 class ModelService
 {
     public const DEFAULT_KEY = 'article';
 
     /**
-     * 固定字段对象，不包含模型内容/分类对象。
+     * Fixed field objects; excludes model content/category objects.
      */
     public static function baseObjects(): array
     {
@@ -34,7 +34,7 @@ class ModelService
     }
 
     /**
-     * 模型注册表；表还没建好时回退到内置 article 模型，避免安装阶段报错。
+     * Model registry; when tables are not yet created, fall back to the built-in article model to avoid errors during installation.
      */
     public static function all(bool $onlyEnabled = false): array
     {
@@ -170,7 +170,7 @@ class ModelService
     }
 
     /**
-     * 字段管理可用的对象：固定对象 + 每个非默认模型的内容/分类对象。
+     * Objects available to field management: fixed objects plus the content/category objects of every non-default model.
      */
     public static function fieldObjects(): array
     {
@@ -211,7 +211,7 @@ class ModelService
     }
 
     /**
-     * 根据内容表反查模型 key；用于 Eloquent 动态模型自动识别所属模型。
+     * Reverse-look up the model key from a content table; used by Eloquent dynamic models to auto-detect their owning model.
      */
     public static function keyForContentTable(string $table): ?string
     {
@@ -234,7 +234,7 @@ class ModelService
     }
 
     /**
-     * 通过全局分类 slug 找到分类，并自动切换到该模型的分类表。
+     * Find a category via its global category slug and automatically switch to that model's category table.
      */
     public static function findCategoryBySlug(string $slug): ?ContentCategory
     {
@@ -271,7 +271,7 @@ class ModelService
     }
 
     /**
-     * 分类 slug 是否可用（全局）。
+     * Whether a category slug is available (globally).
      */
     public static function categorySlugAvailable(string $slug, string $modelKey, int $categoryId = 0): bool
     {
@@ -291,7 +291,7 @@ class ModelService
     }
 
     /**
-     * 把分类写入全局 slug 索引；分类保存/删除后调用。
+     * Write a category into the global slug index; called after a category is saved/deleted.
      */
     public static function syncCategory(ContentCategory $category): void
     {
@@ -323,7 +323,7 @@ class ModelService
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
         } catch (\Throwable $e) {
-            // 唯一索引冲突由控制器在保存前给出友好提示；这里静默，避免分类保存因索引同步整体失败。
+            // Unique-index conflicts are shown as friendly prompts by the controller before saving; silently ignore here so category saving does not fail entirely due to index sync.
         }
     }
 
@@ -339,7 +339,7 @@ class ModelService
     }
 
     /**
-     * 重建某个模型的分类 slug 索引。
+     * Rebuild the category slug index for a model.
      */
     public static function rebuildCategoryIndex(string $modelKey): void
     {
@@ -377,7 +377,7 @@ class ModelService
     }
 
     /**
-     * 新建模型：建内容表、分类表并写入注册表。
+     * Create a model: create its content table and category table and write to the registry.
      *
      * @return array{0:bool,1:string,2:array}
      */

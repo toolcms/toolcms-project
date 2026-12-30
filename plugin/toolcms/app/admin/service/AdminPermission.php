@@ -3,12 +3,12 @@
 namespace plugin\toolcms\app\admin\service;
 
 /**
- * 后台权限定义。
+ * Admin permission definitions.
  *
- * 分两层：
- *   菜单访问权限：决定能进入哪些后台模块（工作台、内容、用户、扩展、系统）；
- *   执行权限：决定进入模块后能否新增、编辑、删除、移动、复制、上传图片/文件。
- * 菜单、路由中间件和角色设置页共用同一套 key。
+ * Two layers:
+ *   Menu-access permissions: decide which admin modules can be entered (Dashboard, Content, Users, Extensions, System);
+ *   Execution permissions: decide whether, after entering a module, one can create, edit, delete, move, copy, or upload images/files.
+ * Menus, route middleware and the role settings page share the same set of keys.
  */
 class AdminPermission
 {

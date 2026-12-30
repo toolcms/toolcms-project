@@ -14,15 +14,16 @@
 
 use Webman\Route;
 
-// TOOLCMS 内置插件的前台入口与编辑器静态资源：不依赖 TOOLCMS 是否独立部署，
-// 否则与 ACMS 共存时 MCP、编辑器等地址会 404。
+// Front-end entries and editor static assets of TOOLCMS built-in plugins: these must not depend on
+// whether TOOLCMS is deployed standalone; otherwise, when coexisting with ACMS, MCP/editor URLs would 404.
 Route::any('/app/toolcms/plugins/{name}', [\plugin\toolcms\app\controller\PluginFrontController::class, 'run']);
 Route::any('/app/toolcms/plugins/{name}/{action}', [\plugin\toolcms\app\controller\PluginFrontController::class, 'run']);
 Route::get('/app/toolcms/editor/asset/{name}/{path:.*}', [\plugin\toolcms\app\controller\EditorAssetController::class, 'serve']);
 Route::get('/app/toolcms/editor/asset/{name}', [\plugin\toolcms\app\controller\EditorAssetController::class, 'serve']);
 
-// TOOLCMS 内置插件的前台路由（sitemap.xml、/api/article/* 等）必须先于其它应用的通配路由注册，
-// 否则会被 ACMS 的 /{slug} 之类变量路由抢先匹配，Webman 会拒绝注册静态路由。
+// Front-end routes of TOOLCMS built-in plugins (sitemap.xml, /api/article/*, etc.) must be registered
+// before the wildcard routes of other applications; otherwise ACMS variable routes such as /{slug} would
+// match first, and Webman would refuse to register the static routes.
 $toolcmsPluginRoot = base_path('plugin/toolcms/plugins');
 if (is_dir($toolcmsPluginRoot)) {
     $toolcmsPluginStateFile = base_path('plugin/toolcms/config/plugins.json');

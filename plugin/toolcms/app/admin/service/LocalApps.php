@@ -7,15 +7,15 @@ use Throwable;
 use plugin\toolcms\app\service\PluginLoader;
 
 /**
- * TOOLCMS 本地应用注册表。
+ * TOOLCMS local-app registry.
  *
- * 应用是 plugin/{name} 下与 toolcms 同级的独立 Webman 应用，不是 TOOLCMS 插件，
- * 也不依赖官方 webman-admin。TOOLCMS 只负责三件事：
- *   1. 扫描本地应用目录并读取 toolcms.php 清单；
- *   2. 在 TOOLCMS 主库执行应用自带的安装脚本；
- *   3. 把应用的 config/menu.php 挂到 TOOLCMS 左侧导航。
+ * An app is an independent Webman app sibling to toolcms under plugin/{name}; it is not a TOOLCMS plugin
+ * and does not depend on the official webman-admin. TOOLCMS handles only three things:
+ *   1. Scan local-app directories and read the toolcms.php manifest;
+ *   2. Run the app's own install script against the TOOLCMS main database;
+ *   3. Mount the app's config/menu.php into the TOOLCMS left navigation.
  *
- * 状态保存在 plugin/toolcms/config/apps.json，和 TOOLCMS 插件状态文件分开。
+ * State is stored in plugin/toolcms/config/apps.json, separate from the TOOLCMS plugin state file.
  */
 class LocalApps
 {
@@ -27,10 +27,10 @@ class LocalApps
 
     protected static ?string $stateCacheStamp = null;
 
-    /** 应用清单（config/app.php + toolcms.php + menu.php）进程级缓存；清单变更后需重启 webman 生效 */
+    /** Process-level cache of app manifests (config/app.php + toolcms.php + menu.php); a webman restart is required after manifest changes. */
     protected static ?array $manifestCache = null;
 
-    /** 上一次校验 apps.json 指纹的时间戳（秒，浮点） */
+    /** Timestamp (seconds, float) of the last apps.json fingerprint check. */
     protected static float $stateCheckedAt = 0.0;
 
     public static function root(): string
@@ -52,9 +52,9 @@ class LocalApps
 
     public static function state(): array
     {
-        // 前台页面（尤其是成百上千个内链的列表页）会反复问「当前是不是主应用」，
-        // 每次都 clearstatcache+filemtime+filesize+md5_file 太贵。这里给指纹校验加一个
-        // 很短的节流窗口：0.3 秒内直接复用上一次结果，启停/设主应用最多延迟 0.3 秒生效。
+        // Front-end pages (especially list pages with hundreds or thousands of internal links) repeatedly ask "is this the primary app",
+        // Running clearstatcache+filemtime+filesize+md5_file every time is too expensive. Add a fingerprint check to this
+        // Very short throttle window: reuse the previous result within 0.3s; enable/disable and primary-app changes take effect with at most 0.3s delay.
         if (self::$stateCache !== null && (microtime(true) - self::$stateCheckedAt) < 0.3) {
             return self::$stateCache;
         }
@@ -64,8 +64,8 @@ class LocalApps
         self::$stateCheckedAt = microtime(true);
         $stamp = '0';
         if (is_file($file)) {
-            // 秒级 mtime 不够：同一秒内 true→false 时 mtime 和文件大小都可能不变。
-            // apps.json 很小，带上内容摘要，保证多 worker 下启停状态立即生效。
+            // Second-level mtime is not enough: within the same second, when toggling true->false both mtime and file size may stay unchanged.
+            // apps.json is very small; include a content digest so enable/disable state takes effect immediately across multiple workers.
             $stamp = (int)filemtime($file) . ':' . (int)filesize($file) . ':' . (string)md5_file($file);
         }
         if (self::$stateCache !== null && self::$stateCacheStamp === $stamp) {
@@ -117,8 +117,8 @@ class LocalApps
     }
 
     /**
-     * 应用启停后让整页缓存整体失效，避免停用后仍命中旧的 200 页面。
-     * optimized 插件未安装/未启用时静默跳过，不把本地应用市场绑死在缓存插件上。
+     * After an app is enabled/disabled, invalidate the whole page cache so a disabled app does not keep serving a stale 200 page.
+     * Silently skips when the optimized plugin is not installed/enabled, avoiding a hard dependency of the local app market on the cache plugin.
      */
     protected static function flushPageCache(): void
     {
@@ -129,12 +129,12 @@ class LocalApps
         try {
             $class::purge();
         } catch (Throwable $e) {
-            // 缓存清理失败不能影响应用启停本身
+            // Cache-cleanup failure must not affect app enable/disable itself.
         }
     }
 
     /**
-     * 本地应用清单。只扫描 plugin 根目录，不递归 TOOLCMS 自己的 plugins。
+     * Local-app manifest. Scans only the plugin root directory and does not recurse into TOOLCMS's own plugins.
      *
      * @return array<string, array>
      */
@@ -194,7 +194,7 @@ class LocalApps
                     }
                 }
                 if (is_array($manifest)) {
-                    // 没有 toolcms.php 时，只有同时具备 app/ 与 config/app.php 才视为本地应用。
+                    // Without toolcms.php, an app is treated as a local app only when it has both app/ and config/app.php.
                     $valid = $manifest || (is_file($path . '/config/app.php') && is_dir($path . '/app'));
                     if ($valid) {
                         $manifest = array_merge([
@@ -210,8 +210,8 @@ class LocalApps
                             'menu_file' => 'config/menu.php',
                             'menu' => [],
                             'admin_prefix' => '/app/' . $name . '/admin',
-                            // 固定二级目录前缀：未担任主应用时前台挂在该目录下，如 /age、/weather。
-                            // 缺省时按目录名去掉 tool_ 前缀推导，如 tool_age -> /age。
+                            // Fixed secondary-directory prefix: when not serving as the primary app, the front end is mounted under this directory, e.g. /age, /weather.
+                            // By default derive from the directory name by stripping the tool_ prefix, e.g. tool_age -> /age.
                             'front_prefix' => '',
                         ], $manifest);
 
@@ -267,7 +267,7 @@ class LocalApps
     }
 
     /**
-     * 安装：执行应用安装 SQL 或 api/Install.php，数据统一落在 TOOLCMS 主库。
+     * Install: run the app's install SQL or api/Install.php; data is stored uniformly in the TOOLCMS main database.
      *
      * @return array{0: bool, 1: string}
      */
@@ -376,7 +376,7 @@ class LocalApps
     }
 
     /**
-     * 卸载：停用、移除菜单登记，并删除应用数据表；代码目录保留。
+     * Uninstall: disable, remove the menu registration, and delete the app's data tables; keep the code directory.
      *
      * @return array{0: bool, 1: string}
      */
@@ -413,7 +413,7 @@ class LocalApps
     }
 
     /**
-     * 删除应用：删除数据表、登记信息，并永久删除整个应用目录。
+     * Delete an app: drop its tables, remove its registration, and permanently delete the entire app directory.
      *
      * @return array{0: bool, 1: string}
      */
@@ -473,14 +473,14 @@ class LocalApps
     }
 
     /**
-     * TOOLCMS 左侧导航的应用分组。
+     * App groups in the TOOLCMS left navigation.
      *
      * @return array<int, array>
      */
     public static function menuGroups(): array
     {
-        // 「本地应用」插件停用后，应用本身的数据和前台路由保留，
-        // 但本地应用不再由 TOOLCMS 统一管理，左侧不再挂载它们的菜单。
+        // After the "Local Apps" plugin is disabled, the app's own data and front-end routes are kept;
+        // But local apps are no longer centrally managed by TOOLCMS, and their menus are no longer mounted on the left.
         if (!PluginLoader::isEnabled('plugin_market')) {
             return [];
         }
@@ -512,10 +512,10 @@ class LocalApps
     }
 
     /**
-     * 主应用：当前占用根目录 `/` 的本地应用。
+     * Primary app: the local app currently occupying the root directory `/`.
      *
-     * 只有清单里声明了 front_root = true 的应用才有资格；应用被停用、卸载或删除后
-     * 主应用自动失效，根目录交还给 TOOLCMS 自身首页，不需要额外清理状态。
+     * Only apps declaring front_root = true in the manifest are eligible; after the app is disabled, uninstalled or deleted,
+     * the primary app becomes invalid automatically and the root directory is returned to TOOLCMS's own home page, with no extra state cleanup.
      */
     public static function rootApp(): string
     {
@@ -535,9 +535,9 @@ class LocalApps
     }
 
     /**
-     * 应用固定二级目录前缀，如 /age、/weather。
+     * Fixed secondary-directory prefix of an app, e.g. /age, /weather.
      *
-     * 清单可在 toolcms.php 里用 front_prefix 显式声明；缺省时按目录名去掉 tool_ 前缀推导。
+     * The manifest can declare it explicitly with front_prefix in toolcms.php; when absent it is derived from the directory name by stripping the tool_ prefix.
      */
     public static function appPrefix(string $name): string
     {
@@ -550,9 +550,9 @@ class LocalApps
     }
 
     /**
-     * 前台挂载前缀：被设为主应用返回 ''（占用根目录 /），否则返回固定二级目录前缀。
+     * Front-end mount prefix: returns '' when set as the primary app (occupies root /), otherwise returns the fixed secondary-directory prefix.
      *
-     * 各应用的路由注册与站内链接、静态资源都走这个解析器，保证「主应用挂根、其余二级目录」一致。
+     * Each app's route registration, in-site links and static assets all go through this resolver, keeping "primary app at root, the rest in secondary directories" consistent.
      */
     public static function appBase(string $name): string
     {
@@ -560,7 +560,7 @@ class LocalApps
     }
 
     /**
-     * 指定主应用。同一时刻只有一个应用占用根目录，重复设置即自动替换。
+     * Set the primary app. Only one app can occupy the root directory at a time; setting it again replaces the previous one automatically.
      *
      * @return array{0: bool, 1: string}
      */
@@ -589,7 +589,7 @@ class LocalApps
     }
 
     /**
-     * 取消主应用：根目录交还给 TOOLCMS 首页，原应用退回二级目录。
+     * Unset the primary app: the root directory is returned to the TOOLCMS home page, and the former app moves back to a secondary directory.
      *
      * @return array{0: bool, 1: string}
      */
@@ -698,10 +698,10 @@ class LocalApps
     }
 
     /**
-     * 删除应用清单声明的数据表。
+     * Drop the data tables declared by an app manifest.
      *
-     * 先执行可选的 uninstall.sql，再兜底删除 install.sql 中声明、且仍然存在的表。
-     * 核心 TOOLCMS 表一律跳过，避免应用脚本误声明后把主站数据删掉。
+     * First run the optional uninstall.sql, then as a fallback drop tables declared in install.sql that still exist.
+     * Core TOOLCMS tables are always skipped to prevent an app script from mistakenly deleting the main site's data.
      *
      * @return array{0: int, 1: array<int, string>}
      */
@@ -736,8 +736,8 @@ class LocalApps
     }
 
     /**
-     * 删除应用目录后留下的缓存、上传临时目录等运行时文件。
-     * 约定放在 runtime/{name}、runtime/{name}-*、runtime/{name}.* 下。
+     * Runtime files left after deleting an app directory, such as caches and upload temp directories.
+     * Conventionally placed under runtime/{name}, runtime/{name}-*, runtime/{name}.*.
      *
      * @return array{0: int, 1: array<int, string>}
      */
@@ -780,7 +780,7 @@ class LocalApps
     }
 
     /**
-     * 递归删除应用目录；符号链接只删链接本身，不跟随到目录外。
+     * Recursively delete an app directory; symlinks delete only the link itself without following outside the directory.
      */
     protected static function removeDirectory(string $path): void
     {

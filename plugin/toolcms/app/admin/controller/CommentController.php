@@ -14,7 +14,7 @@ class CommentController
         if ($request->expectsJson()) {
             return $this->getList($request);
         }
-        // 获取所有分类
+        // Get all categories.
         $comments = Comment::orderBy('id', 'desc')->get();
 
         return view('comment/index', [
@@ -118,7 +118,7 @@ class CommentController
     }
 
     /**
-     * 删除（支持单个和批量）
+     * Delete (supports single and bulk).
      * @param Request $request
      * @return Response
      */

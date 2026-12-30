@@ -8,7 +8,7 @@ use support\Response;
 class UploadController
 {
     /**
-     * 图片上传接口，支持多文件
+     * Image upload endpoint, supports multiple files.
      * @param Request $request
      * @return Response
      */
@@ -16,7 +16,7 @@ class UploadController
     {
         $files = $request->file('editormd-image-file');
         if (!$files) {
-            // 兼容单文件上传
+            // Support single-file upload.
             $file = $request->file();
             $files = $file ? [$file[key($file)]] : [];
         } elseif (!is_array($files)) {
@@ -53,9 +53,9 @@ class UploadController
             }
             $urls[] = '/app/toolcms/' . $relative_dir . '/' . $name;
         }
-        // editor.md 的图片上传通过隐藏 iframe 提交表单，iframe 内需要把响应作为
-        // HTML 文档渲染后读取 body 文本；若返回 application/json，部分浏览器会直接
-        // 触发下载导致编辑器拿不到响应。这里 body 仍为 JSON，Content-Type 用 text/html。
+        // editor.md image upload submits the form via a hidden iframe; inside the iframe the response must be rendered as
+        // Read the body text after rendering an HTML document; if the response is application/json, some browsers will directly
+        // Triggering a download leaves the editor without a response. Here the body is still JSON but Content-Type is text/html.
         $headers = ['Content-Type' => 'text/html; charset=utf-8'];
         if (empty($urls)) {
             return response(json_encode([
@@ -64,17 +64,17 @@ class UploadController
                 'url' => ''
             ]), 200, $headers);
         }
-        // editor.md 只用第一个图片
+        // editor.md uses only the first image.
         return response(json_encode([
             'success' => 1,
             'message' => '上传成功',
             'url' => $urls[0],
-            'urls' => $urls // 可扩展返回所有图片
+            'urls' => $urls // Extensible: returns all images.
         ]), 200, $headers);
     }
 
     /**
-     * 文件上传接口（字段用），支持多文件
+     * File upload endpoint (for fields), supports multiple files.
      * @param Request $request
      * @return Response
      */
@@ -86,7 +86,7 @@ class UploadController
                 continue;
             }
             $ext = strtolower((string)$file->getUploadExtension());
-            // 可执行与可被浏览器当作脚本的扩展名一律拒绝
+            // Extensions that are executable or can be treated as scripts by the browser are rejected unconditionally.
             $forbidden = ['php', 'php3', 'php4', 'php5', 'phtml', 'phar', 'css', 'js', 'html', 'htm', 'shtml', 'asp', 'aspx', 'jsp', 'exe', 'bat', 'cmd', 'sh', 'ps1', 'ini', 'htaccess'];
             if (in_array($ext, $forbidden, true)) {
                 continue;

@@ -7,15 +7,15 @@ use support\Request;
 use support\Response;
 
 /**
- * 编辑器插件图片上传适配。
+ * Adapter for editor-plugin image uploads.
  *
- * KindEditor 需要 {url, error}，TinyMCE 需要 {location}；
- * TOOLCMS 原上传接口返回 {success, url}，这里做一层格式转换。
+ * KindEditor expects {url, error}, TinyMCE expects {location};
+ * the original TOOLCMS upload endpoint returns {success, url}, so this layer converts the format.
  */
 class EditorUploadController
 {
     /**
-     * 上传图片
+     * Upload an image.
      * @param Request $request
      * @param string $format kindeditor|tinymce
      * @return Response
@@ -73,7 +73,7 @@ class EditorUploadController
     }
 
     /**
-     * 失败响应
+     * Failure response.
      * @param string $format
      * @param string $message
      * @return Response
