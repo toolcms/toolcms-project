@@ -11,8 +11,11 @@ class InstallController
 {
     public function index(Request $request): Response
     {
-        if (InstallService::isInstalled()) {
-            return redirect('/app/toolcms/admin/login');
+        // 只要没有确认“已安装”就保留安装器入口：全新部署时数据库缺失属正常情况，
+        // 瞬时数据库异常也不应阻断表单。test()/run() 使用表单填写的 PDO 凭据连接，
+        // run() 在执行任何 DDL 前还会再次检查目标库是否已存在管理员。
+        if (InstallService::state() === InstallService::STATE_INSTALLED) {
+            return redirect('/app/toolcms/admin/login')->withHeader('Cache-Control', 'no-store');
         }
         return view('install/index', [
             'csrf' => $this->csrf($request),
@@ -28,8 +31,9 @@ class InstallController
 
     public function test(Request $request): Response
     {
-        if (InstallService::isInstalled()) {
-            return json(['code' => 1, 'msg' => 'TOOLCMS 已安装，安装器已锁定。如需迁移数据库，请先移除数据库配置并重启。']);
+        if (InstallService::state() === InstallService::STATE_INSTALLED) {
+            return json(['code' => 1, 'msg' => 'TOOLCMS 已安装，安装器已锁定。如需迁移数据库，请先移除数据库配置并重启。'])
+                ->withHeader('Cache-Control', 'no-store');
         }
         if (!$this->verifyCsrf($request)) {
             return json(['code' => 1, 'msg' => '页面已过期，请刷新后重试']);
@@ -45,8 +49,9 @@ class InstallController
 
     public function run(Request $request): Response
     {
-        if (InstallService::isInstalled()) {
-            return json(['code' => 1, 'msg' => 'TOOLCMS 已安装，安装器已锁定。如需迁移数据库，请先移除数据库配置并重启。']);
+        if (InstallService::state() === InstallService::STATE_INSTALLED) {
+            return json(['code' => 1, 'msg' => 'TOOLCMS 已安装，安装器已锁定。如需迁移数据库，请先移除数据库配置并重启。'])
+                ->withHeader('Cache-Control', 'no-store');
         }
         if (!$this->verifyCsrf($request)) {
             return json(['code' => 1, 'msg' => '页面已过期，请刷新后重试']);

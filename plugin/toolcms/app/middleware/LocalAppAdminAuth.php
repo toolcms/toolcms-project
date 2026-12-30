@@ -36,8 +36,12 @@ class LocalAppAdminAuth implements MiddlewareInterface
             return response('应用未安装或未启用', 404);
         }
 
-        if (!InstallService::isInstalled()) {
-            return redirect('/app/toolcms/admin/install');
+        $installState = InstallService::state();
+        if ($installState === InstallService::STATE_DB_ERROR) {
+            return InstallService::databaseUnavailable($request);
+        }
+        if ($installState === InstallService::STATE_NOT_INSTALLED) {
+            return InstallService::redirectToInstall();
         }
 
         if (!AdminAuth::check()) {

@@ -27,11 +27,16 @@ class ToolcmsAdminAuth implements MiddlewareInterface
             return $handler($request);
         }
 
-        if (!InstallService::isInstalled()) {
+        $installState = InstallService::state();
+        if ($installState === InstallService::STATE_DB_ERROR) {
+            // 数据库故障不能误判为全新安装：返回 503，而不是把已安装站点重定向到安装向导。
+            return InstallService::databaseUnavailable($request);
+        }
+        if ($installState === InstallService::STATE_NOT_INSTALLED) {
             if ($request->expectsJson()) {
                 return json(['code' => 401, 'msg' => 'TOOLCMS 尚未安装']);
             }
-            return redirect('/app/toolcms/admin/install');
+            return InstallService::redirectToInstall();
         }
 
         if (!AdminAuth::check()) {

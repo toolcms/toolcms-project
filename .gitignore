@@ -21,8 +21,8 @@
 /plugin/toolcms/data/tdk/*
 !/plugin/toolcms/data/tdk/.gitkeep
 
-# 后台视图编译缓存
-/plugin/toolcms/app/admin/view/cache/*
+# 注意：app/admin/view/cache/ 是后台“系统清理”页面的源码视图目录（CacheController 渲染），
+# 不是 Blade 编译缓存（编译缓存位于 runtime/views/toolcms-blade/），必须入库，切勿忽略。
 
 # IDE / 编辑器 / 前端依赖
 .idea

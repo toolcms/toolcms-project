@@ -6,7 +6,9 @@ use PDO;
 use PDOException;
 use RuntimeException;
 use support\Db;
+use support\Log;
 use Throwable;
+use Webman\Http\Response;
 
 /**
  * 独立安装：写入项目全局数据库配置、导入 TOOLCMS 表、创建管理员。
@@ -15,16 +17,146 @@ use Throwable;
  */
 class InstallService
 {
-    public static function isInstalled(): bool
+    /** 已安装：库表存在且至少有一个管理员。 */
+    public const STATE_INSTALLED = 'installed';
+
+    /** 未安装：数据库/表缺失或为空，允许执行全新安装。 */
+    public const STATE_NOT_INSTALLED = 'missing';
+
+    /** 数据库连接异常（MySQL 未启动、账号密码错误、超时等）。 */
+    public const STATE_DB_ERROR = 'db_error';
+
+    /**
+     * 解析当前安装状态。
+     *
+     * 与 isInstalled() 不同，连接/凭证类异常会与“未安装”区分开：
+     * 运行期鉴权中间件据此返回 503，而不是把已安装站点重定向到安装向导。
+     * 数据库或表不存在仍归为 NOT_INSTALLED，因为全新部署时安装器会自动建库建表。
+     */
+    public static function state(): string
     {
         try {
-            if (!Db::connection()->getSchemaBuilder()->hasTable('toolcms_users')) {
-                return false;
+            $connection = Db::connection();
+            if (!$connection->getSchemaBuilder()->hasTable('toolcms_users')) {
+                return self::STATE_NOT_INSTALLED;
             }
-            return Db::connection()->table('toolcms_users')->count() > 0;
+            return $connection->table('toolcms_users')->count() > 0
+                ? self::STATE_INSTALLED
+                : self::STATE_NOT_INSTALLED;
         } catch (Throwable $e) {
-            return false;
+            if (self::isMissingSchemaError($e)) {
+                return self::STATE_NOT_INSTALLED;
+            }
+            self::logStateError($e);
+            return self::STATE_DB_ERROR;
         }
+    }
+
+    /**
+     * 兼容旧调用的布尔判断：仅在完全安装完成时返回 true。
+     */
+    public static function isInstalled(): bool
+    {
+        return self::state() === self::STATE_INSTALLED;
+    }
+
+    /**
+     * 判断异常是否表示目标数据库/表尚不存在（全新安装），
+     * 而不是 MySQL 不可达或凭证被拒。ORM 会包装原始 PDOException，因此遍历异常链。
+     */
+    private static function isMissingSchemaError(Throwable $e): bool
+    {
+        $cursor = $e;
+        while ($cursor !== null) {
+            $sqlState = $cursor->getCode();
+            if (is_string($sqlState) && $sqlState === '42S02') {
+                return true;
+            }
+
+            $message = (string) $cursor->getMessage();
+            if (preg_match('/unknown database/i', $message)
+                || preg_match('/unknown table/i', $message)
+                || preg_match('/base table or view not found/i', $message)
+                || preg_match("/table[^\n]{0,120}doesn'?t exist/i", $message)) {
+                return true;
+            }
+
+            // PDOException 的 MySQL 原生错误码位于 errorInfo[1]。
+            if ($cursor instanceof PDOException && isset($cursor->errorInfo[1])) {
+                $nativeCode = (int) $cursor->errorInfo[1];
+                if (in_array($nativeCode, [1049, 1146], true)) {
+                    return true;
+                }
+            }
+
+            $cursor = $cursor->getPrevious();
+        }
+
+        return false;
+    }
+
+    private static function logStateError(Throwable $e): void
+    {
+        try {
+            Log::error('TOOLCMS install state check failed: ' . $e->getMessage());
+        } catch (Throwable $ignored) {
+            // 日志失败不得掩盖状态判定结果。
+        }
+    }
+
+    /**
+     * 仅在确认“未安装”时使用的 no-store 安装向导跳转；
+     * no-store 可避免浏览器或代理在重启窗口期缓存该 302。
+     */
+    public static function redirectToInstall(): Response
+    {
+        return redirect('/app/toolcms/admin/install')
+            ->withHeader('Cache-Control', 'no-store');
+    }
+
+    /**
+     * 运行期数据库故障的自包含 503 响应：
+     * AJAX/非 GET 请求返回 JSON，浏览器导航返回纸白底中文提示页。
+     * 参数不声明类型，以同时兼容 Webman\Http\Request 与 support\Request 子类。
+     */
+    public static function databaseUnavailable($request): Response
+    {
+        $message = '数据库连接失败，请确认 MySQL 服务已启动、数据库账号与密码配置正确，然后刷新页面重试。';
+
+        if ($request->method() !== 'GET' || $request->expectsJson()) {
+            return response(
+                json_encode(['code' => 503, 'msg' => $message], JSON_UNESCAPED_UNICODE),
+                503,
+                [
+                    'Content-Type' => 'application/json; charset=utf-8',
+                    'Cache-Control' => 'no-store',
+                ]
+            );
+        }
+
+        $html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+            . '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+            . '<meta name="robots" content="noindex">'
+            . '<title>数据库连接失败</title>'
+            . '<style>'
+            . 'body{margin:0;background:#f6f6f2;color:#1f2329;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;}'
+            . '.wrap{max-width:560px;margin:12vh auto;padding:0 24px;text-align:center;}'
+            . '.mark{width:44px;height:44px;margin:0 auto 20px;border:1px solid #d8d6cc;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;color:#8a8778;font-variant-numeric:tabular-nums;}'
+            . 'h1{font-size:20px;font-weight:600;margin:0 0 12px;}'
+            . 'p{font-size:14px;line-height:1.9;color:#6b695e;margin:0 0 24px;}'
+            . 'button{height:38px;padding:0 22px;border:1px solid #1f2329;border-radius:6px;background:#1f2329;color:#f6f6f2;font-size:14px;cursor:pointer;}'
+            . 'button:hover{background:#33372f;}'
+            . '</style></head><body><div class="wrap">'
+            . '<div class="mark">!</div>'
+            . '<h1>数据库连接失败</h1>'
+            . '<p>' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '<br>若刚重启过服务器，请先确认 MySQL 已启动，再刷新本页。</p>'
+            . '<button type="button" onclick="location.reload()">刷新重试</button>'
+            . '</div></body></html>';
+
+        return response($html, 503, [
+            'Content-Type' => 'text/html; charset=utf-8',
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     /**
