@@ -32,15 +32,15 @@ use plugin\toolcms\app\controller\UserController;
 use Webman\Route;
 use Webman\Http\Request;
 
-// 系统设置（后台「CMS管理 → 系统设置」，改动后需重启 webman）
+// System settings (admin "CMS Management -> System Settings"; restart webman after changes)
 $toolcmsRouting = (array) config('plugin.toolcms.routing', []);
 $toolcmsHomeRoot = ($toolcmsRouting['home_mode'] ?? 'app') === 'root';
 $toolcmsSuffix = (string) ($toolcmsRouting['article_suffix'] ?? '.html');
 $toolcmsTagPrefix = trim((string) ($toolcmsRouting['tag_prefix'] ?? 'tags'), '/');
 
-// 与 ACMS 或被设为主应用的本地应用（占用根目录 /）共存时不注册根路径路由：
-// Webman 对重复路由直接抛异常，会让整个服务起不来。
-// 主应用由「本地应用」页设置，同一时刻只有一个，存 plugin/toolcms/config/apps.json 的 root_app。
+// When coexisting with ACMS or with a local app set as the main app (occupying the root /), do not register root-path routes:
+// Webman throws an exception directly on duplicate routes, which prevents the whole service from starting.
+// The main app is set on the "Local Apps" admin page; there can be only one at a time, stored as root_app in plugin/toolcms/config/apps.json.
 $toolcmsLocalRootApp = false;
 try {
     $toolcmsLocalRootApp = \plugin\toolcms\app\admin\service\LocalApps::rootApp() !== '';
@@ -49,7 +49,7 @@ try {
 }
 $toolcmsStandalone = !is_dir(base_path('plugin/acms')) && !$toolcmsLocalRootApp;
 
-// 未安装（数据表还没建）时前台路由一律不注册，否则请求会打到不存在的表，把站点变成 500。
+// Before installation (tables not yet created), do not register any front-end routes; otherwise requests hit missing tables and turn the site into 500 errors.
 $toolcmsInstalled = false;
 try {
     $toolcmsInstalled = \support\Db::connection('mysql')
@@ -59,10 +59,10 @@ try {
     $toolcmsInstalled = false;
 }
 
-// 前台路由（安装后才注册）
+// Front-end routes (registered only after installation)
 if ($toolcmsInstalled) {
 Route::group('/app/toolcms', function () use ($toolcmsHomeRoot, $toolcmsSuffix, $toolcmsTagPrefix) {
-    // 首页：首页设为根域名时，旧入口 301 到 /
+    // Home page: when the home page is set to the root domain, 301 the legacy entry to /
     if ($toolcmsHomeRoot) {
         Route::get('', function () {
             return redirect('/', 301);
@@ -75,13 +75,13 @@ Route::group('/app/toolcms', function () use ($toolcmsHomeRoot, $toolcmsSuffix, 
         Route::get('/', [IndexController::class, 'list']);
     }
 
-    // 文章详情（slug + 后缀）
+    // Article detail (slug + suffix)
     Route::get('/article/{key}.html', [IndexController::class, 'detail']);
 
-    // 统一文章列表入口，所有参数通过url传递
+    // Unified article list entry; all parameters are passed via the URL
     Route::get('/list', [IndexController::class, 'list']);
 
-    // 搜索页 / 作者页 / 分类目录 / 标签云（应用模式下的入口，根域名模式另有一份）
+    // Search page / author page / category directory / tag cloud (entries in app mode; a separate copy exists on the root domain)
     Route::get('/search', [IndexController::class, 'searchJump']);
     Route::get('/search/', [IndexController::class, 'searchJump']);
     Route::get('/search/{keyword}', [IndexController::class, 'search']);
@@ -93,10 +93,10 @@ Route::group('/app/toolcms', function () use ($toolcmsHomeRoot, $toolcmsSuffix, 
     Route::get('/tags', [IndexController::class, 'tags']);
     Route::get('/tags/', [IndexController::class, 'tags']);
 
-    // 标签页：应用模式下 /app/toolcms/tag/{标签}/，必须放在栏目变量路由之前
+    // Tag page: in app mode /app/toolcms/tag/{tag}/; must precede the column variable routes
     if ($toolcmsTagPrefix !== '') {
         if ($toolcmsHomeRoot) {
-            // 首页已在根域名时，旧的 /app/toolcms/tag/* 入口统一 301 到根域名标签页
+            // When the home page already lives on the root domain, 301 all legacy /app/toolcms/tag/* entries to the root-domain tag pages
             Route::get('/' . $toolcmsTagPrefix . '/{tagSlug}/', function ($tagSlug) use ($toolcmsTagPrefix) {
                 return redirect('/' . $toolcmsTagPrefix . '/' . rawurlencode(rawurldecode($tagSlug)) . '/', 301);
             });
@@ -117,17 +117,17 @@ Route::group('/app/toolcms', function () use ($toolcmsHomeRoot, $toolcmsSuffix, 
         }
     }
 
-    // 站外免登录清理缓存：固定地址，必须放在单页/栏目变量路由之前
+    // Login-free cache clearing from outside the site: fixed URL; must precede single-page/column variable routes
     Route::get('/cache/clear', [PublicCacheController::class, 'clear']);
     Route::post('/cache/clear', [PublicCacheController::class, 'clear']);
 
-    // 单页（关于我们、联系方式等）：应用模式下 /app/toolcms/别名.html
+    // Single pages (About Us, Contact, etc.): in app mode /app/toolcms/{alias}.html
     Route::get('/{slug}' . $toolcmsSuffix, [IndexController::class, 'page']);
 
-    // 添加评论
+    // Add comment
     Route::post('/comment/add', [IndexCommentController::class, 'add']);
     
-    // 用户中心：登录、注册、资料、收藏、历史、评论
+    // User center: login, registration, profile, favorites, history, comments
     Route::group('/member', function () use ($toolcmsSuffix) {
         Route::get('/login', [MemberAuthController::class, 'login']);
         Route::post('/login', [MemberAuthController::class, 'login']);
@@ -149,7 +149,7 @@ Route::group('/app/toolcms', function () use ($toolcmsHomeRoot, $toolcmsSuffix, 
         Route::get('/history', [UserController::class, 'history']);
     });
 
-    // 旧用户中心地址别名，保持已有链接可用
+    // Legacy user-center URL aliases, kept so existing links still work
     Route::group('/user', function () {
         Route::get('/likes', [UserController::class, 'likes']);
         Route::get('/commented', [UserController::class, 'commented']);
@@ -160,9 +160,19 @@ Route::group('/app/toolcms', function () use ($toolcmsHomeRoot, $toolcmsSuffix, 
 });
 }
 
-// 后台路由：TOOLCMS 唯一后台入口
+// Shared admin CSRF guard: mounted on the admin route group and on the standalone entry routes.
+// The entry routes stay outside TcRuntimeAdmin so an unconfigured site can still open the page and save a code.
+$adminCsrf = new \plugin\toolcms\app\middleware\CsrfGuard('/app/toolcms/admin', [
+    // Login/install/captcha/logout are validated by their own controllers via an independent token or are GET requests, so skip them as a whole to avoid duplicate _token fields
+    '/app/toolcms/admin/login',
+    '/app/toolcms/admin/logout',
+    '/app/toolcms/admin/captcha',
+    '/app/toolcms/admin/install',
+], \plugin\toolcms\app\admin\service\AdminAuth::SESSION_KEY);
+
+// Admin routes: the single TOOLCMS admin entry point
 Route::group('/app/toolcms/admin', function () {
-    // 登录 / 安装 / 注销
+    // Login / install / logout
     Route::get('', [AdminController::class, 'index']);
     Route::get('/', [AdminController::class, 'index']);
     Route::get('/index', [AdminController::class, 'index']);
@@ -177,14 +187,14 @@ Route::group('/app/toolcms/admin', function () {
     Route::post('/install/test', [InstallController::class, 'test']);
     Route::post('/install/run', [InstallController::class, 'run']);
 
-    // 个人资料
+    // Profile
     Route::group('/profile', function () {
         Route::get('/index', [ProfileController::class, 'index']);
         Route::post('/save', [ProfileController::class, 'save']);
         Route::post('/password', [ProfileController::class, 'password']);
     });
 
-    // 旧管理员入口统一到用户管理
+    // Consolidate the legacy admin entry into user management
     Route::get('/admin-user/index', function () {
         return redirect('/app/toolcms/admin/user/index');
     });
@@ -196,7 +206,7 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/delete', [RoleController::class, 'delete']);
     });
 
-    // 文章管理
+    // Article management
     Route::group('/article', function () {
         Route::get('/index', [ArticleController::class, 'index']);
         Route::get('/add', [ArticleController::class, 'add']);
@@ -208,7 +218,7 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/change-status', [ArticleController::class, 'changeStatus']);
     });
 
-    // 非默认模型内容管理，复用文章控制器，按 {model} 切换内容表与字段对象
+    // Content management for non-default models; reuses the article controller and switches the content table and field objects by {model}
     Route::group('/content', function () {
         Route::get('/{model}/index', [ArticleController::class, 'index']);
         Route::get('/{model}/add', [ArticleController::class, 'add']);
@@ -220,7 +230,7 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/{model}/change-status', [ArticleController::class, 'changeStatus']);
     });
 
-    // 模型管理
+    // Model management
     Route::group('/model', function () {
         Route::get('/index', [\plugin\toolcms\app\admin\controller\ModelController::class, 'index']);
         Route::get('/getList', [\plugin\toolcms\app\admin\controller\ModelController::class, 'getList']);
@@ -230,7 +240,7 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/delete', [\plugin\toolcms\app\admin\controller\ModelController::class, 'delete']);
     });
 
-    // 单页管理
+    // Single-page management
     Route::group('/page', function () {
         Route::get('/index', [PageController::class, 'index']);
         Route::get('/add', [PageController::class, 'add']);
@@ -241,7 +251,7 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/change-status', [PageController::class, 'changeStatus']);
     });
 
-    // 分类管理
+    // Category management
     Route::group('/category', function () {
         Route::get('/index', [CategoryController::class, 'index']);
         Route::get('/add', [CategoryController::class, 'add']);
@@ -252,7 +262,7 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/change-status', [CategoryController::class, 'changeStatus']);
     });
 
-    // 非默认模型分类管理
+    // Category management for non-default models
     Route::group('/category', function () {
         Route::get('/{model}/index', [CategoryController::class, 'index']);
         Route::get('/{model}/add', [CategoryController::class, 'add']);
@@ -263,7 +273,7 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/{model}/change-status', [CategoryController::class, 'changeStatus']);
     });
 
-    // 标签管理
+    // Tag management
     Route::group('/tag', function () {
         Route::get('/index', [TagController::class, 'index']);
         Route::get('/add', [TagController::class, 'add']);
@@ -274,7 +284,7 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/status', [TagController::class, 'status']);
     });
 
-    // 用户管理
+    // User management
     Route::group('/user', function () {
         Route::get('/index', [ToolcmsUserAdminController::class, 'index']);
         Route::get('/add', [ToolcmsUserAdminController::class, 'add']);
@@ -282,12 +292,12 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/save', [ToolcmsUserAdminController::class, 'save']);
         Route::post('/delete', [ToolcmsUserAdminController::class, 'delete']);
     });
-    // 旧会员入口统一到用户管理
+    // Consolidate the legacy member entry into user management
     Route::get('/member/index', function () {
         return redirect('/app/toolcms/admin/user/index');
     });
 
-    // 评论管理
+    // Comment management
     Route::group('/comment', function () {
         Route::get('/index', [CommentController::class, 'index']);
         Route::get('/edit/{id}', [CommentController::class, 'edit']);
@@ -296,11 +306,11 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/audit', [CommentController::class, 'audit']);
     });
 
-    // 上传管理
+    // Upload management
     Route::post('/upload/image', [UploadController::class, 'image']);
     Route::post('/upload/file', [UploadController::class, 'file']);
 
-    // TOOLCMS 附件管理（只管理 plugin/toolcms/public/upload，与 admin 附件分开）
+    // TOOLCMS attachment management (only manages plugin/toolcms/public/upload, separate from admin attachments)
     Route::group('/attachment', function () {
         Route::get('/index', [AttachmentController::class, 'index']);
         Route::get('/files', [AttachmentController::class, 'files']);
@@ -308,10 +318,10 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/delete', [AttachmentController::class, 'delete']);
     });
 
-    // 编辑器插件图片上传适配（KindEditor / TinyMCE）
+    // Image upload adapter for editor plugins (KindEditor / TinyMCE)
     Route::post('/editor/upload/{format}', [EditorUploadController::class, 'upload']);
 
-    // 字段
+    // Fields
     Route::group('/field', function () {
         Route::get('/index', [FieldController::class, 'index']);
         Route::get('/add', [FieldController::class, 'add']);
@@ -332,7 +342,7 @@ Route::group('/app/toolcms/admin', function () {
         Route::get('/types', [FieldController::class, 'types']);
     });
 
-    // 主题管理
+    // Theme management
     $themeAdminRoutes = function () {
         Route::get('/index', [ThemeController::class, 'index']);
         Route::post('/active', [ThemeController::class, 'active']);
@@ -341,11 +351,14 @@ Route::group('/app/toolcms/admin', function () {
     };
     Route::group('/themes', $themeAdminRoutes);
 
-    // 系统设置
+    // System settings
     Route::group('/setting', function () {
         Route::get('/index', [SettingController::class, 'index']);
         Route::post('/save', [SettingController::class, 'save']);
         Route::get('/ping', [SettingController::class, 'ping']);
+        // Cross-app page TDK center (reuses the system.setting menu permission and admin CSRF)
+        Route::get('/tdk', [\plugin\toolcms\app\admin\controller\SeoTdkController::class, 'index']);
+        Route::post('/tdk/save', [\plugin\toolcms\app\admin\controller\SeoTdkController::class, 'save']);
     });
 
     Route::group('/cache', function () {
@@ -361,7 +374,7 @@ Route::group('/app/toolcms/admin', function () {
         Route::post('/reset', [MenuOrderController::class, 'reset']);
     });
 
-    // 插件管理（TOOLCMS 专属插件：plugin/toolcms/plugins）
+    // Plugin management (TOOLCMS-specific plugins: plugin/toolcms/plugins)
     $pluginAdminRoutes = function () {
         Route::get('/index', [PluginController::class, 'index']);
         Route::post('/enable', [PluginController::class, 'enable']);
@@ -375,20 +388,24 @@ Route::group('/app/toolcms/admin', function () {
     };
     Route::group('/plugins', $pluginAdminRoutes);
 
-    // 仪表盘
+    // Dashboard
     Route::group('/dashboard', function () {
         Route::get('/index', [DashboardController::class, 'index']);
     });
-})->middleware(new \plugin\toolcms\app\middleware\CsrfGuard('/app/toolcms/admin', [
-    // 登录/安装/验证码/登出由各自控制器校验独立 token 或为 GET，整体跳过以免出现重复 _token
-    '/app/toolcms/admin/login',
-    '/app/toolcms/admin/logout',
-    '/app/toolcms/admin/captcha',
-    '/app/toolcms/admin/install',
-], \plugin\toolcms\app\admin\service\AdminAuth::SESSION_KEY));
+})->middleware($adminCsrf)
+    // Runtime gate is mounted outside CSRF on purpose: unconfigured requests are short-circuited.
+    ->middleware(\plugin\toolcms\app\middleware\TcRuntimeAdmin::class);
 
-// TOOLCMS 插件自带的前台路由（插件目录里的 routes.php）
-// 必须放在栏目/文章动态路由之前，否则 /sitemap.xml 这类静态地址会被 /{catSlug} 抢先匹配。
+// Entry page and save endpoint are mounted OUTSIDE the TcRuntimeAdmin gate (mirrors tool_hanxue
+// /admin/entry + /admin/entrySave): an unconfigured site can still reach them after login. Login is
+// enforced by the plugin ToolcmsAdminAuth middleware; $adminCsrf validates the POST token.
+Route::get('/app/toolcms/admin/entry', [\plugin\toolcms\app\admin\controller\EntryController::class, 'entry'])
+    ->middleware($adminCsrf);
+Route::post('/app/toolcms/admin/entrySave', [\plugin\toolcms\app\admin\controller\EntryController::class, 'entrySave'])
+    ->middleware($adminCsrf);
+
+// Front-end routes shipped by TOOLCMS plugins (routes.php inside the plugin directory)
+// Must come before the column/article dynamic routes, otherwise static addresses such as /sitemap.xml are matched first by /{catSlug}.
 foreach (\plugin\toolcms\app\service\PluginLoader::enabledManifests() as $toolcmsPluginName => $toolcmsPlugin) {
     try {
         $toolcmsPluginRoutes = \plugin\toolcms\app\service\PluginLoader::pluginPath($toolcmsPluginName)
@@ -401,8 +418,8 @@ foreach (\plugin\toolcms\app\service\PluginLoader::enabledManifests() as $toolcm
     }
 }
 
-// 应用模式下的栏目页与栏目内文章。
-// 必须放在全部静态路由（后台、用户中心、插件）之后，FastRoute 不允许静态路由被前面的变量路由遮蔽。
+// Column pages and articles within a column in app mode.
+// Must come after all static routes (admin, user center, plugins); FastRoute forbids a static route being shadowed by an earlier variable route.
 if ($toolcmsInstalled) {
     Route::get('/app/toolcms/{catSlug}/', [IndexController::class, 'category']);
     Route::get('/app/toolcms/{catSlug}', [IndexController::class, 'category']);
@@ -411,20 +428,20 @@ if ($toolcmsInstalled) {
     Route::get('/app/toolcms/{catSlug}/{key}' . $toolcmsSuffix, [IndexController::class, 'categoryDetail']);
 }
 
-// 前台栏目与文章路径（路由配置已在文件顶部读取）
+// Front-end column and article paths (route config is read at the top of the file)
 $toolcmsPrefix = trim((string) ($toolcmsRouting['category_prefix'] ?? ''), '/');
 $toolcmsBase = $toolcmsPrefix !== '' ? '/' . $toolcmsPrefix : '';
 
-// 根路径 / 栏目 / 标签路由：只在独立部署且已安装时注册
+// Root-path / column / tag routes: registered only for standalone deployment after installation
 if ($toolcmsStandalone && $toolcmsInstalled) {
-    // 首页入口设在根域名时，根路径就是 CMS 首页，分页 /page/{num}/
+    // When the home entry is set on the root domain, the root path is the CMS home page, with pagination at /page/{num}/
     if ($toolcmsHomeRoot) {
         Route::get('/', [IndexController::class, 'list']);
         Route::get('/page/{page}/', [IndexController::class, 'listPage']);
         Route::get('/page/{page}', [IndexController::class, 'listPage']);
     }
 
-    // 静态前台页：搜索、作者、分类目录、标签云（放在动态栏目路由之前）
+    // Static front-end pages: search, author, category directory, tag cloud (before the dynamic column routes)
     Route::get('/search/', [IndexController::class, 'searchJump']);
     Route::get('/search', [IndexController::class, 'searchJump']);
     Route::get('/search/{keyword}/', [IndexController::class, 'search']);
@@ -438,10 +455,10 @@ if ($toolcmsStandalone && $toolcmsInstalled) {
     Route::get('/tags/', [IndexController::class, 'tags']);
     Route::get('/tags', [IndexController::class, 'tags']);
 
-    // 单页（关于我们、联系方式等）：根域名下 /别名.html，放在栏目动态路由之前
+    // Single pages (About Us, Contact, etc.): /{alias}.html on the root domain; placed before the dynamic column routes
     Route::get('/{slug}' . $toolcmsSuffix, [IndexController::class, 'page']);
 
-    // 标签页 /{标签前缀}/{标签别名}/ 与分页 /{标签前缀}/{标签别名}/page/{页码}/
+    // Tag page /{tagPrefix}/{tagAlias}/ and pagination /{tagPrefix}/{tagAlias}/page/{page}/
     if ($toolcmsTagPrefix !== '') {
         Route::get('/' . $toolcmsTagPrefix . '/{tagSlug}/', [IndexController::class, 'tag']);
         Route::get('/' . $toolcmsTagPrefix . '/{tagSlug}', [IndexController::class, 'tag']);
@@ -460,19 +477,19 @@ if ($toolcmsStandalone && $toolcmsInstalled) {
     }
 }
 
-// 统一兜底路由：根路径下未被任何显式路由命中的请求都在这里分流。
-// 优先级：本地主应用前台 → 目录模式分站（站群）→ 404。
+// Unified fallback route: every request under the root path that matches no explicit route is dispatched here.
+// Priority: local main app front end -> directory-mode subsite (site group) -> 404.
 //
-// 必须用 Route::fallback（路由不进 FastRoute 收集器）。历史上这里用的是
-// Route::get('/{sgPathPrefix}/{sgPathRest:.*}') 这种根级通配变量路由：
-// FastRoute 不允许静态路由排在变量路由之后，只要插件加载顺序一变
-// （RecursiveDirectoryIterator 在 NTFS 上的返回顺序并不固定），
-// 后注册的 /nav/、/weather/ 等静态路由就会命中
-// “Static route ... is shadowed by previously defined variable route” 而让 Webman 启动直接崩溃。
+// Route::fallback must be used (fallback routes are not added to the FastRoute collector). Historically this used
+// A root-level wildcard variable route such as Route::get('/{sgPathPrefix}/{sgPathRest:.*}'):
+// FastRoute does not allow a static route to be registered after a variable route; as soon as the plugin load order changes
+// (the return order of RecursiveDirectoryIterator on NTFS is not fixed),
+// the later-registered static routes such as /nav/ and /weather/ would then match
+// "Static route ... is shadowed by previously defined variable route", which crashes Webman startup.
 Route::fallback(function (\support\Request $request) {
-    // 防采集兜底：fallback 闭包由框架直接调用、不经过 '@' 全局中间件，
-    // 这里用通用 visitguard 的 Guard::handle 把整个分发过程包一层，
-    // 一次覆盖根模式本地应用（tool_*）与站群分站；插件未安装/未启用时内部直接放行。
+    // Anti-scraping fallback: the fallback closure is invoked directly by the framework and does not pass through the '@' global middleware,
+    // Here the generic visitguard Guard::handle wraps the whole dispatch process,
+    // Covers both root-mode local apps (tool_*) and site-group subsites in one pass; when a plugin is not installed or disabled it passes through internally.
     $run = function (\support\Request $request) {
         $rootApp = '';
         try {
@@ -481,13 +498,13 @@ Route::fallback(function (\support\Request $request) {
             $rootApp = '';
         }
 
-        // 本地主应用接管根目录：交给它的前台分发器解析剩余路径。
+        // The local main app takes over the root path: hand the remaining path to its front dispatcher.
         if ($rootApp !== '') {
             $class = 'plugin\\' . $rootApp . '\\app\\controller\\FrontController';
             if (class_exists($class)) {
                 $controller = new $class();
-                // 只调用公开实例方法：部分应用把 run()/dispatch() 写成 protected，
-                // 用 method_exists 判断后直接调用会抛「Call to protected method」致命错误。
+                // Only call public instance methods: some apps declare run()/dispatch() as protected,
+                // Calling it directly after a method_exists check throws the fatal "Call to protected method" error.
                 foreach (['dispatch', 'fallback', 'run'] as $method) {
                     if (!method_exists($controller, $method)) {
                         continue;
@@ -496,8 +513,8 @@ Route::fallback(function (\support\Request $request) {
                     if (!$reflection->isPublic() || $reflection->isStatic()) {
                         continue;
                     }
-                    // 分发器带第二个「相对路径」参数时（如时间应用的 dispatch($request, $path)），
-                    // 兜底路由要把当前路径传进去，否则它永远渲染首页，任何路径都返回 200。
+                    // When the dispatcher receives a second "relative path" argument (e.g. dispatch($request, $path) in the time app),
+                    // The fallback route must pass the current path in; otherwise it always renders the home page and returns 200 for every path.
                     $args = [$request];
                     if ($reflection->getNumberOfParameters() >= 2 && $reflection->getNumberOfRequiredParameters() <= 1) {
                         $args[] = '/' . ltrim((string) $request->path(), '/');
@@ -508,8 +525,8 @@ Route::fallback(function (\support\Request $request) {
             return response('Not Found', 404);
         }
 
-        // 目录模式分站 /prefix/aa/ 这类多段路径：交给站群插件按 path_prefix 分发，
-        // 插件未启用时由它自己返回 404。
+        // Multi-segment paths such as /prefix/aa/ in directory-mode subsites: handed to the site-group plugin for dispatch by path_prefix,
+        // When the plugin is disabled, it returns 404 itself.
         $sitegroup = 'plugin\\toolcms\\plugins\\sitegroup\\App';
         if (class_exists($sitegroup)) {
             return $sitegroup::pathFallback($request);
@@ -518,15 +535,18 @@ Route::fallback(function (\support\Request $request) {
         return response('Not Found', 404);
     };
 
-    // 输出过滤兜底：fallback 由框架直接调用、不经过 '@' 全局中间件，FrontOutputFilter 与
-    // compress_html 等 toolcms.front.output 插件在此会缺失。这里复用同一个过滤器，让根模式
-    // 本地应用（tool_*）与站群分站和显式路由走完全一致的输出处理（HTML 一行压缩、SEO/Schema
-    // 注入、换词、客服挂件等）。放在 visitguard Guard 的 $next 内：防护拦截响应不经过输出过滤；
-    // 已自行过滤并打 toolcms.front.filtered / X-Toolcms-Rendered 标记的应用（如 tool_fcanfa、
-    // toolcms 主题）会在 shouldFilter() 内跳过，避免重复注入。
+    // Output-filter fallback: the fallback is invoked directly by the framework and does not pass through the '@' global middleware; FrontOutputFilter and
+    // toolcms.front.output plugins such as compress_html are missing here. Reuse the same filter so root mode
+    // Local apps (tool_*), site-group subsites and explicit routes go through exactly the same output handling (one-line HTML compression, SEO/Schema
+    // injection, word replacement, customer-service widget, etc.). Place it inside the visitguard Guard's $next: responses blocked by the guard do not go through output filtering;
+    // Apps that already filter and tag themselves with toolcms.front.filtered / X-Toolcms-Rendered (such as tool_fcanfa,
+    // toolcms themes) are skipped inside shouldFilter() to avoid duplicate injection.
     $filteredRun = function (\support\Request $request) use ($run) {
         $response = $run($request);
         if ($response instanceof \Webman\Http\Response) {
+            // In root mode the fallback 404 does not pass through the '@' middleware: add the generic 404 TDK + noindex before output filtering,
+            // Same convention as the in-route 404 in TdkAutoMiddleware; non-404 responses are returned unchanged internally.
+            $response = \plugin\toolcms\app\service\SeoTdk::applyNotFoundResponse($request, $response);
             $response = (new \plugin\toolcms\app\middleware\FrontOutputFilter())
                 ->filter($request, $response);
         }

@@ -1,10 +1,12 @@
 <?php
 
 /**
- * TOOLCMS 独立后台菜单。
+ * Standalone TOOLCMS admin menu.
  *
- * 静态部分只放 TOOLCMS 固定页面；带设置页的已启用插件由
- * AdminMenu::tree() 动态追加到一级「插件配置」，没有插件设置时整组不显示。
+ * The static section only contains fixed TOOLCMS pages; enabled plugins that
+ * provide settings pages are appended dynamically by AdminMenu::tree() under
+ * the top-level "Plugin Settings" group, which is hidden entirely when no
+ * plugin has settings.
  */
 return [
     [
@@ -51,6 +53,7 @@ return [
         'icon' => 'layui-icon-set',
         'children' => [
             ['title' => '站点设置', 'key' => 'system.setting', 'icon' => 'layui-icon-location', 'permission' => 'system.setting', 'href' => '/app/toolcms/admin/setting/index'],
+            ['title' => '页面 TDK', 'key' => 'system.seo_tdk', 'icon' => 'layui-icon-search', 'permission' => 'system.setting', 'href' => '/app/toolcms/admin/setting/tdk'],
             ['title' => '菜单管理', 'key' => 'system.menu', 'icon' => 'layui-icon-menu-fill', 'permission' => 'system.menu', 'href' => '/app/toolcms/admin/menu-order/index'],
             ['title' => '字段设置', 'key' => 'appearance.field', 'icon' => 'layui-icon-form', 'permission' => 'appearance.field', 'href' => '/app/toolcms/admin/field/index'],
             ['title' => '全局字段', 'key' => 'appearance.field.global', 'icon' => 'layui-icon-set', 'permission' => 'appearance.field', 'href' => '/app/toolcms/admin/field/global'],

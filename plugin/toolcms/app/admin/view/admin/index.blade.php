@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-    <title>TOOLCMS 内容管理系统</title>
+    <title>{{ $adminTitle }}</title>
     <link rel="stylesheet" href="/app/toolcms/component/pear/css/pear.css" />
     <link rel="stylesheet" href="/app/toolcms/admin/css/loader.css" />
     <link rel="stylesheet" href="/app/toolcms/admin/css/admin.css" />
@@ -56,7 +56,7 @@
 </div>
 <div class="pear-collapsed-pe collapse"><a href="#" class="layui-icon layui-icon-shrink-right"></a></div>
 <script src="/app/toolcms/component/layui/layui.js?v=2.8.12"></script>
-<script src="/app/toolcms/component/pear/pear.js"></script>
+<script src="/app/toolcms/component/pear/pear.js?v=20261230a"></script>
 <script>
     // 兼容旧标签页缓存：早期默认页 id=0「数据看板」与菜单「工作台」是同一页，
     // 保留会造成两个重复标签。这里在渲染前移除旧默认页，并修正当前标签。

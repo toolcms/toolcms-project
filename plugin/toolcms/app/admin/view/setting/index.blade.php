@@ -16,6 +16,23 @@
                     配置前台栏目、标签、文章的地址结构，以及前台注册等系统选项。保存后 webman 会自动重载 worker，数秒内生效，无需手动重启。
                 </blockquote>
 
+                <div class="layui-card" style="margin-bottom:15px;">
+                    <div class="layui-card-header">授权码</div>
+                    <div class="layui-card-body">
+                        @if (!empty($entry['local']))
+                            <span class="layui-badge layui-bg-green">本地开发环境 · 直接放行</span>
+                        @elseif (!empty($entry['ok']))
+                            <span class="layui-badge layui-bg-green">校验正常</span>
+                        @else
+                            <span class="layui-badge layui-bg-orange">待配置</span>
+                        @endif
+                        <span style="margin-left:10px;color:#666;font-size:13px;">
+                            生效域名：{{ $entry['hostText'] }}　有效期限至：{{ $entry['expireText'] }}
+                        </span>
+                        <a href="/app/toolcms/admin/entry" class="layui-btn layui-btn-sm layui-btn-danger" style="margin-left:12px;">配置授权码</a>
+                    </div>
+                </div>
+
                 <div class="layui-card">
                     <div class="layui-card-header">路由规则</div>
                     <div class="layui-card-body">

@@ -6,12 +6,12 @@ use support\Request;
 use support\Response;
 
 /**
- * 系统设置：栏目/文章 URL 结构、用户注册，保存到 plugin/toolcms/config/
+ * System settings: category/article URL structure and user registration; saved to plugin/toolcms/config/.
  */
 class SettingController
 {
     /**
-     * 设置页
+     * Settings page.
      * @param Request $request
      * @return Response
      */
@@ -27,14 +27,22 @@ class SettingController
             'enable_301' => true,
             'home_mode' => 'app',
         ];
+        $entryOk = \plugin\toolcms\app\support\TcRuntime::runtimeStatus();
+        $entryInfo = \plugin\toolcms\app\support\TcRuntime::meta();
         return view('setting/index', [
             'routing' => array_merge($defaults, (array) config('plugin.toolcms.routing', [])),
             'member' => ['register_enable' => (bool)config('plugin.toolcms.member.register_enable', true)],
+            'entry' => [
+                'ok' => $entryOk,
+                'local' => !empty($entryInfo['local']),
+                'hostText' => \plugin\toolcms\app\support\TcRuntime::hostText() ?: '—',
+                'expireText' => \plugin\toolcms\app\support\TcRuntime::expireText(),
+            ],
         ]);
     }
 
     /**
-     * 保存设置（写回配置文件，重启 webman 后生效）
+     * Save settings (write back to config files; takes effect after a webman restart).
      * @param Request $request
      * @return Response
      */
@@ -98,7 +106,7 @@ class SettingController
             return json(['code' => 1, 'msg' => '写入用户注册配置失败，请检查 plugin/toolcms/config 目录权限']);
         }
 
-        // 路由规则在进程启动时注册；写入后 webman 的文件监控会自动重载 worker，重新加载路由
+        // Route rules are registered at process start; after writing, webman's file monitor auto-reloads workers and routes.
         return json([
             'code' => 0,
             'msg' => '已保存，webman 会在数秒内自动重载生效',
@@ -106,7 +114,7 @@ class SettingController
     }
 
     /**
-     * 重载探活：保存后前端轮询该地址，能拿到响应说明 worker 已重新加载完成
+     * Reload health check: after saving, the front end polls this URL; a response means the worker has finished reloading.
      * @param Request $request
      * @return Response
      */

@@ -5,41 +5,47 @@ use plugin\toolcms\app\middleware\LocalAppAdminAuth;
 use plugin\toolcms\app\middleware\ToolcmsAdminAuth;
 
 /*
- * '@' 是 Webman 的全局中间件分组：对所有插件与所有应用的路由生效。
- * '' 只对 TOOLCMS 自己（plugin=toolcms）的路由生效。
+ * '@' is the Webman global middleware group: it applies to the routes of every plugin and every app.
+ * '' applies only to TOOLCMS's own routes (plugin=toolcms).
  *
- * 整页缓存、防采集、gzip、站群启停都必须在 '@' 里，否则本地应用（plugin/tool_*）的前台
- * 一条都走不到 —— 表现就是 optimized 后台有调试面板、前台没有，缓存也永远不命中。
+ * Full-page cache, anti-scraping, gzip and site-group enable/disable must all live in '@'; otherwise the
+ * front end of local apps (plugin/tool_*) is never reached at all - the symptom is that the optimized admin
+ * has a debug panel but the front end has none, and cache never hits.
  */
 $globalMiddlewares = [];
 
-// gzip 响应压缩：放在最外层，缓存命中、404、后台等响应统一按 Accept-Encoding 压缩
+// gzip response compression: placed at the outermost layer so cache hits, 404s and admin responses are all compressed per Accept-Encoding
 if (class_exists(\plugin\toolcms\plugins\gzip\middleware\GzipMiddleware::class)) {
     $globalMiddlewares[] = \plugin\toolcms\plugins\gzip\middleware\GzipMiddleware::class;
 }
 
-// 站群分站启停：放在整页缓存之前，停用站点直接 404，不能回落到主站或读缓存
+// Site-group subsite enable/disable: placed before full-page cache; a disabled site returns 404 directly and must not fall back to the main site or read cache
 if (class_exists(\plugin\toolcms\plugins\sitegroup\middleware\SiteStatusMiddleware::class)) {
     $globalMiddlewares[] = \plugin\toolcms\plugins\sitegroup\middleware\SiteStatusMiddleware::class;
 }
 
-// 通用防采集（visitguard）：TOOLCMS 唯一的防采集实现，对所有本地应用（tool_*）统一生效，
-// 必须排在整页缓存之前，否则 PageCache 命中后短路会绕过计数/拦截；根模式 fallback 页不经过
-// 全局中间件，另在 plugin/toolcms/config/route.php 用 Guard::handle 包裹兜底。
+// Generic anti-scraping (visitguard): the single anti-scraping implementation in TOOLCMS, applied uniformly to every local app (tool_*),
+// Must run before full-page cache, otherwise a PageCache hit short-circuits and bypasses counting/blocking; root-mode fallback pages do not pass through
+// Global middleware; the fallback is additionally wrapped with Guard::handle in plugin/toolcms/config/route.php.
 if (class_exists(\plugin\toolcms\plugins\visitguard\middleware\VisitGuardMiddleware::class)) {
     $globalMiddlewares[] = \plugin\toolcms\plugins\visitguard\middleware\VisitGuardMiddleware::class;
 }
 
-// 整页缓存 + 管理员调试面板：命中时连路由、模板与 SQL 都不执行（防采集已在更外层完成）；插件未启用时内部直接放行
+// Full-page cache + admin debug panel: on a hit, routing, templates and SQL are all skipped (anti-scraping is handled in an outer layer); when the plugin is disabled it passes through internally
 if (class_exists(\plugin\toolcms\plugins\optimized\middleware\PageCacheMiddleware::class)) {
     $globalMiddlewares[] = \plugin\toolcms\plugins\optimized\middleware\PageCacheMiddleware::class;
 }
 
-// 本地应用前台 HTML 统一交给插件过滤器（toolcms.front.output）。放在最内层：
-// 响应阶段最先执行，先注入 Schema/SEO/换词，再让整页缓存收录过滤后的 HTML，最后由 gzip 压缩。
-// 根模式 Route::fallback 不经过本中间件，由 plugin/toolcms/config/route.php 的 $filteredRun
-// 复用 FrontOutputFilter::filter() 兜底，保证根模式 tool_* 与显式路由走同一套输出过滤。
+// Local app front-end HTML is handed uniformly to the plugin filter (toolcms.front.output). Placed at the innermost layer:
+// Runs first in the response phase: inject Schema/SEO/word replacement, let full-page cache store the filtered HTML, then compress with gzip.
+// The root-mode Route::fallback does not pass through this middleware; it is handled by the $filteredRun in plugin/toolcms/config/route.php
+// Reuse FrontOutputFilter::filter() as the fallback, ensuring root-mode tool_* and explicit routes share the same output filtering.
 $globalMiddlewares[] = \plugin\toolcms\app\middleware\FrontOutputFilter::class;
+
+// Cross-app page TDK fallback: registered after FrontOutputFilter in the chain (inner layer, so it executes first during the response phase).
+// Apps that already integrate SeoTdk explicitly at the render exit (including the normalized tool_hanxue, wired via HxRepo::tdkMatch)
+// skipped automatically; new tool_* apps that are not integrated match by URI prefix plus the URL-fragment rules configured in the admin, and with no matching rule the response is returned unchanged.
+$globalMiddlewares[] = \plugin\toolcms\app\middleware\TdkAutoMiddleware::class;
 
 return [
     '@' => $globalMiddlewares,

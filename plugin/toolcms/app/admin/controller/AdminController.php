@@ -17,9 +17,25 @@ class AdminController
             'infoUrl' => '/app/toolcms/admin/info',
             'logoutUrl' => '/app/toolcms/admin/logout',
             'profileUrl' => '/app/toolcms/admin/profile/index',
-            // 顶栏「前台首页」图标：跟随系统设置里「首页入口」，根域名模式为 /，应用模式为 /app/toolcms
+            // Top-bar "Front-end home" icon: follows "Home entry" in System Settings; root-domain mode is /, app mode is /app/toolcms.
             'homeUrl' => toolcms_home_url(),
+            // Full browser-tab title; the compact sidebar logo keeps using the short app name.
+            'adminTitle' => $this->adminTitle(),
         ]);
+    }
+
+    /**
+     * Full browser-tab title for the admin shell.
+     * The short app name is reserved for the compact sidebar logo.
+     */
+    private function adminTitle(): string
+    {
+        $title = trim((string)config('plugin.toolcms.app.admin_title', ''));
+        if ($title === '') {
+            $name = trim((string)(config('plugin.toolcms.app.name') ?: 'TOOLCMS'));
+            $title = ($name !== '' ? $name : 'TOOLCMS') . ' 内容管理系统';
+        }
+        return $title;
     }
 
     public function config(Request $request): Response
@@ -41,6 +57,7 @@ class AdminController
         return json([
             'logo' => [
                 'title' => (string)(config('plugin.toolcms.app.name') ?: 'TOOLCMS'),
+                'pageTitle' => $this->adminTitle(),
                 'image' => '/app/toolcms/admin/images/logo.png',
             ],
             'menu' => [

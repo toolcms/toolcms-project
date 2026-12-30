@@ -10,3 +10,9 @@
 /tests/.phpunit.result.cache
 **/public/upload/*
 !**/public/upload/.gitkeep
+
+# 站点运行时数据：授权记录（域名绑定）与页面 TDK 规则，不入库（保留目录占位）
+/data/runtime/*
+!/data/runtime/.gitkeep
+/data/tdk/*
+!/data/tdk/.gitkeep
